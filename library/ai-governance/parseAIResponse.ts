@@ -221,11 +221,12 @@ function parseGeminiInteraction(
     return undefined;
   }
   // An interaction run by an agent names the agent instead of a model.
+  const model = nonEmptyString(body, "model") ?? nonEmptyString(body, "agent");
+  if (!model) {
+    return undefined;
+  }
   return createSafeObject({
-    model:
-      nonEmptyString(body, "model") ??
-      nonEmptyString(body, "agent") ??
-      "unknown",
+    model,
     inputTokens:
       tokens(body.usage, "total_input_tokens") +
       tokens(body.usage, "total_tool_use_tokens"),

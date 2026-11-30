@@ -202,6 +202,18 @@ t.test("it ignores Gemini interactions without usage", async (t) => {
   );
 });
 
+t.test(
+  "it ignores interactions with usage but no model or agent",
+  async (t) => {
+    t.equal(
+      parseAIResponse(new URL("https://gateway.internal/interactions"), {
+        usage: {},
+      }),
+      undefined
+    );
+  }
+);
+
 t.test("it ignores inherited model and usage fields", async (t) => {
   const paths = [
     "/v1/chat/completions",

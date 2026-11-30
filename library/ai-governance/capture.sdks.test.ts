@@ -91,6 +91,18 @@ const geminiContent = JSON.stringify({
   modelVersion: "gemini-mock-version",
 });
 
+const geminiInteraction = JSON.stringify({
+  id: "interaction-1",
+  status: "completed",
+  model: "gemini-2.5-flash",
+  usage: {
+    total_input_tokens: 10,
+    total_output_tokens: 5,
+    total_thought_tokens: 2,
+    total_cached_tokens: 3,
+  },
+});
+
 const mistralChat = JSON.stringify({
   id: "cmpl-1",
   object: "chat.completion",
@@ -134,7 +146,9 @@ const server = createServer((req, res) => {
     } else if (pathname.startsWith("/anthropic")) {
       body = anthropicMessage;
     } else if (pathname.startsWith("/gemini")) {
-      body = geminiContent;
+      body = pathname.endsWith("/interactions")
+        ? geminiInteraction
+        : geminiContent;
     } else if (pathname.startsWith("/mistral")) {
       body = mistralChat;
     } else if (pathname.startsWith("/bedrock")) {
@@ -264,7 +278,7 @@ t.test("it captures @anthropic-ai/sdk messages", { skip }, async (t) => {
 });
 
 for (const pkg of ["@google/genai-v1", "@google/genai-v2"]) {
-  t.test(`it captures ${pkg} generateContent`, { skip }, async (t) => {
+  t.test(`it captures ${pkg} content and interactions`, { skip }, async (t) => {
     const { GoogleGenAI } = require(pkg) as typeof import("@google/genai-v2");
     const ai = new GoogleGenAI({
       apiKey: "test",
@@ -286,6 +300,18 @@ for (const pkg of ["@google/genai-v1", "@google/genai-v2"]) {
     const chat = ai.chats.create({ model: "gemini-2.5-flash" });
     await chat.sendMessage({ message: "Hi" });
     expectStats(t, "gemini-mock-version", {
+      input: 10,
+      output: 7,
+      cacheRead: 3,
+      cacheWrite: 0,
+    });
+
+    const interaction = await ai.interactions.create({
+      model: "gemini-2.5-flash",
+      input: "Hi",
+    });
+    t.equal(interaction.id, "interaction-1");
+    expectStats(t, "gemini-2.5-flash", {
       input: 10,
       output: 7,
       cacheRead: 3,
