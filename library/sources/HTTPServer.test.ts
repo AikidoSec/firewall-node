@@ -15,6 +15,7 @@ import { isEsmUnitTest } from "../helpers/isEsmUnitTest";
 import { FileSystem } from "../sinks/FileSystem";
 import { Path } from "../sinks/Path";
 import { FetchListsAPIForTesting } from "../agent/api/FetchListsAPIForTesting";
+import { channel } from "node:diagnostics_channel";
 const execAsync = promisify(exec);
 
 // Before require("http")
@@ -62,15 +63,34 @@ const mockedFetchListAPI = new FetchListsAPIForTesting({
   allowedIPAddresses: [],
   blockedIPAddresses: [
     {
-      key: "geoip/Belgium;BE",
+      key: "geoip/Belgium;be",
       source: "geoip",
       ips: ["9.9.9.9"],
       description: "geo restrictions",
     },
+    {
+      key: "tor/exit_nodes",
+      source: "tor",
+      ips: ["9.9.9.9", "5.6.7.90"],
+      description: "tor usage",
+    },
+    {
+      key: "asn/Example Networks; Europe;64500",
+      source: "asn",
+      ips: ["5.6.7.91"],
+      description: "network restrictions",
+    },
   ],
   blockedUserAgents: "",
   monitoredUserAgents: "",
-  monitoredIPAddresses: [],
+  monitoredIPAddresses: [
+    {
+      key: "monitored_list",
+      source: "test",
+      ips: ["5.6.7.89"],
+      description: "monitored IPs",
+    },
+  ],
   userAgentDetails: [],
 });
 
@@ -660,6 +680,17 @@ t.test("it checks if IP can access route", async (t) => {
 });
 
 t.test("it blocks IP address", async (t) => {
+  await agent
+    .getConfig()
+    .updateFirewallLists(await mockedFetchListAPI.getLists(new Token("123")));
+  const requestBlocked = channel("aikido.zen.request.blocked");
+  const events: unknown[] = [];
+  const onBlocked = (event: unknown) => events.push(event);
+  requestBlocked.subscribe(onBlocked);
+  t.teardown(() => {
+    requestBlocked.unsubscribe(onBlocked);
+  });
+
   const server = http.createServer((req, res) => {
     res.setHeader("Content-Type", "text/plain");
     res.end("OK");
@@ -680,15 +711,85 @@ t.test("it blocks IP address", async (t) => {
         fetch({
           url: new URL("http://localhost:3325"),
           method: "GET",
+          headers: { "x-forwarded-for": "5.6.7.89" },
           timeoutInMS: 500,
         }),
-      ]).then(([response1, response2]) => {
+      ]).then(async ([response1, response2]) => {
         t.equal(response1.statusCode, 403);
         t.equal(
           response1.body,
           "Your IP address is blocked due to geo restrictions. (Your IP: 9.9.9.9)"
         );
         t.equal(response2.statusCode, 200);
+        t.equal(
+          agent.getInspectionStatistics().getStats().ipAddresses.breakdown[
+            "monitored_list"
+          ],
+          1
+        );
+        for (const ip of ["5.6.7.90", "5.6.7.91"]) {
+          const response = await fetch({
+            url: new URL("http://localhost:3325"),
+            method: "GET",
+            headers: { "x-forwarded-for": ip },
+            timeoutInMS: 500,
+          });
+          t.equal(response.statusCode, 403);
+        }
+        t.same(events, [
+          {
+            reason: "ip_list",
+            mode: "block",
+            ip: "9.9.9.9",
+            list: { type: "geoip", id: "BE", name: "Belgium" },
+          },
+          {
+            reason: "ip_list",
+            mode: "block",
+            ip: "5.6.7.90",
+            list: { type: "tor", id: "exit_nodes" },
+          },
+          {
+            reason: "ip_list",
+            mode: "block",
+            ip: "5.6.7.91",
+            list: {
+              type: "asn",
+              id: "64500",
+              name: "Example Networks; Europe",
+            },
+          },
+        ]);
+
+        const lists = await mockedFetchListAPI.getLists(new Token("123"));
+        t.teardown(() => agent.getConfig().updateFirewallLists(lists));
+        await agent.getConfig().updateFirewallLists({
+          ...lists,
+          allowedIPAddresses: [
+            {
+              key: "custom/office",
+              source: "custom",
+              description: "office IPs",
+              ips: ["5.6.7.89"],
+            },
+          ],
+        });
+        events.length = 0;
+        for (const [ip, route, statusCode] of [
+          ["5.6.7.89", "/", 200],
+          ["127.0.0.1", "/", 200],
+          ["5.6.7.89", "/ip-allowed", 403],
+          ["5.6.7.92", "/", 403],
+        ] as const) {
+          const response = await fetch({
+            url: new URL(`http://localhost:3325${route}`),
+            method: "GET",
+            headers: { "x-forwarded-for": ip },
+            timeoutInMS: 500,
+          });
+          t.equal(response.statusCode, statusCode);
+        }
+        t.same(events, [{ reason: "ip_list", mode: "allow", ip: "5.6.7.92" }]);
         server.close();
         resolve();
       });

@@ -13,6 +13,7 @@ import { getContext } from "../agent/Context";
 import { setUser } from "../agent/context/user";
 import { addExpressMiddleware } from "../middleware/express";
 import { isEsmUnitTest } from "../helpers/isEsmUnitTest";
+import { channel } from "node:diagnostics_channel";
 
 // Async needed because `require(...)` is translated to `await import(..)` when running tests in ESM mode
 export async function createExpressTests(expressPackageName: string) {
@@ -615,12 +616,27 @@ export async function createExpressTests(expressPackageName: string) {
     );
   });
 
-  t.test("it blocks user", async () => {
-    const response = await request(getApp()).get("/block-user");
+  t.test("it blocks user", async (t) => {
+    const requestBlocked = channel("aikido.zen.request.blocked");
+    const events: unknown[] = [];
+    const onBlocked = (event: unknown) => events.push(event);
+    requestBlocked.subscribe(onBlocked);
+    t.teardown(() => {
+      requestBlocked.unsubscribe(onBlocked);
+    });
+
+    const app = getApp();
+    const allowed = await request(app).get("/user");
+    t.same(allowed.statusCode, 200);
+
+    const response = await request(app)
+      .get("/block-user")
+      .set("x-forwarded-for", "1.2.3.4");
 
     t.same(response.statusCode, 403);
     t.same(response.body, {});
     t.same(response.text, "You are blocked by Zen.");
+    t.same(events, [{ reason: "user_id", ip: "1.2.3.4", userId: "567" }]);
   });
 
   t.test("it adds user to context", async () => {
