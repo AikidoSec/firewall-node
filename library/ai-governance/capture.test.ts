@@ -1,7 +1,8 @@
 process.env.AIKIDO_FEATURE_AI_NETWORK_CAPTURE = "true";
 
 import * as t from "tap";
-import { createServer, request, type IncomingMessage } from "http";
+import * as http from "http";
+import type { IncomingMessage } from "http";
 import type { AddressInfo } from "net";
 import { once } from "events";
 import { Writable } from "stream";
@@ -29,7 +30,7 @@ const bedrockBody = JSON.stringify({
   output: { message: { role: "assistant", content: [{ text: "Hi 👋" }] } },
   usage: { inputTokens: 10, outputTokens: 5 },
 });
-const server = createServer((req, res) => {
+const server = http.createServer((req, res) => {
   req.resume();
   req.on("end", () => {
     res.writeHead(req.url?.includes("error") ? 429 : 200, {
@@ -84,7 +85,7 @@ async function read(response: IncomingMessage): Promise<string> {
 
 function httpPost(url: string): Promise<IncomingMessage> {
   return new Promise((resolve, reject) => {
-    request(url, { method: "POST" }, resolve).on("error", reject).end();
+    http.request(url, { method: "POST" }, resolve).on("error", reject).end();
   });
 }
 
