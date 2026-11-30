@@ -1,11 +1,14 @@
 import type { ServerResponse } from "http";
+import { channel } from "node:diagnostics_channel";
 import { Agent } from "../../agent/Agent";
 import { getContext } from "../../agent/Context";
+import type { DiagnosticsChannel } from "../../agent/DiagnosticsChannel";
 import { escapeHTML } from "../../helpers/escapeHTML";
 import { ipAllowedToAccessRoute } from "./ipAllowedToAccessRoute";
 import type { ServerHttp2Stream } from "http2";
 
 const checkedBlocks = Symbol("__zen_checked_blocks__");
+const requestBlockedChannel = channel("aikido.zen.request.blocked");
 
 /**
  * Inspects the IP address and user agent of the request:
@@ -61,12 +64,21 @@ export function blockIPsAndBots(
     context.remoteAddress &&
     !agent.getConfig().isAllowedIPAddress(context.remoteAddress).allowed
   ) {
+    const ip = context.remoteAddress;
     let message = "Your IP address is not allowed to access this resource.";
-    if (context.remoteAddress) {
-      message += ` (Your IP: ${escapeHTML(context.remoteAddress)})`;
+    if (ip) {
+      message += ` (Your IP: ${escapeHTML(ip)})`;
     }
 
     sendResponse(res, 403, message);
+
+    if (requestBlockedChannel.hasSubscribers) {
+      requestBlockedChannel.publish({
+        reason: "ip_list",
+        mode: "allow",
+        ip,
+      } satisfies DiagnosticsChannel.RequestBlockedEvent);
+    }
 
     return true;
   }
@@ -92,12 +104,17 @@ export function blockIPsAndBots(
   }
 
   if (result.blocked) {
+    const ip = context.remoteAddress;
     let message = `Your IP address is blocked due to ${escapeHTML(result.reason)}.`;
-    if (context.remoteAddress) {
-      message += ` (Your IP: ${escapeHTML(context.remoteAddress)})`;
+    if (ip) {
+      message += ` (Your IP: ${escapeHTML(ip)})`;
     }
 
     sendResponse(res, 403, message);
+
+    if (ip) {
+      publishIPListBlock(ip, result);
+    }
 
     return true;
   }
@@ -126,16 +143,62 @@ export function blockIPsAndBots(
   }
 
   if (isUserAgentBlocked.blocked) {
+    const ip = context.remoteAddress;
     sendResponse(
       res,
       403,
       "You are not allowed to access this resource because you have been identified as a bot."
     );
 
+    if (userAgent) {
+      publishBotListBlock(ip, userAgent);
+    }
+
     return true;
   }
 
   return false;
+}
+
+function publishIPListBlock(
+  ip: string,
+  { key, source: type }: { key: string; source: string }
+): void {
+  if (
+    !requestBlockedChannel.hasSubscribers ||
+    typeof key !== "string" ||
+    typeof type !== "string"
+  ) {
+    return;
+  }
+
+  const code = key.slice(key.indexOf("/") + 1);
+  const separator = code.lastIndexOf(";");
+  let id = code;
+  let name: string | undefined;
+  if (separator > 0 && separator < code.length - 1) {
+    id = code.slice(separator + 1);
+    if (type === "geoip") {
+      id = id.toUpperCase();
+    }
+    name = code.slice(0, separator);
+  }
+  requestBlockedChannel.publish({
+    reason: "ip_list",
+    mode: "block",
+    ip,
+    list: name ? { type, id, name } : { type, id },
+  } satisfies DiagnosticsChannel.RequestBlockedEvent);
+}
+
+function publishBotListBlock(ip: string | undefined, userAgent: string): void {
+  if (requestBlockedChannel.hasSubscribers) {
+    requestBlockedChannel.publish({
+      reason: "bot_list",
+      ip,
+      userAgent,
+    } satisfies DiagnosticsChannel.RequestBlockedEvent);
+  }
 }
 
 function isStream(

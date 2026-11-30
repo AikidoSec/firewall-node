@@ -1,8 +1,12 @@
 /* oxlint-disable no-console */
 
+import { channel } from "node:diagnostics_channel";
 import { getInstance } from "../agent/AgentSingleton";
 import { getContext, updateContext } from "../agent/Context";
+import type { DiagnosticsChannel } from "../agent/DiagnosticsChannel";
 import { shouldRateLimitRequest } from "../ratelimiting/shouldRateLimitRequest";
+
+const requestBlockedChannel = channel("aikido.zen.request.blocked");
 
 type Result =
   | { block: false }
@@ -50,6 +54,7 @@ export function shouldBlockRequest(): Result {
   }
 
   if (context.user && agent.getConfig().isUserBlocked(context.user.id)) {
+    publishUserBlock(context.remoteAddress, context.user.id);
     return { block: true, type: "blocked", trigger: "user" };
   }
 
@@ -68,6 +73,16 @@ export function shouldBlockRequest(): Result {
   }
 
   return { block: false };
+}
+
+function publishUserBlock(ip: string | undefined, userId: string): void {
+  if (requestBlockedChannel.hasSubscribers) {
+    requestBlockedChannel.publish({
+      reason: "user_id",
+      ip,
+      userId,
+    } satisfies DiagnosticsChannel.RequestBlockedEvent);
+  }
 }
 
 let loggedWarningShouldBlockRequestCalledWithoutContext = false;
