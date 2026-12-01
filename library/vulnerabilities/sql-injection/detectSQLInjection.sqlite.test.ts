@@ -30,6 +30,14 @@ t.test("$$ is treated as placeholder", async () => {
   );
 });
 
+t.test(
+  "It ignores text matching the end of a backtick-quoted column",
+  async () => {
+    isNotSQLInjection("SELECT `de` FROM users WHERE name = 'de`'", "de`");
+    isNotSQLInjection("SELECT `de` FROM users", "de`");
+  }
+);
+
 function isSqlInjection(sql: string, input: string) {
   t.same(detectSQLInjection(sql, input, new SQLDialectSQLite()), 1, sql);
 }
