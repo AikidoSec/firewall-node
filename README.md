@@ -165,6 +165,7 @@ For framework- and provider- specific instructions, check out our docs:
 ## Guides
 
 - [Troubleshooting](docs/troubleshooting.md) — common issues and how to debug Zen
+- [Diagnostic channel events](docs/diagnostic-channel-events.md) — subscribe to events from Zen
 - [ESM support](docs/esm.md) — setup for native ECMAScript module apps
 - [Bundlers](docs/bundler.md) — using Zen with esbuild and other bundlers
 - [Proxy / IP headers](docs/proxy.md) — configure client IP detection behind load balancers

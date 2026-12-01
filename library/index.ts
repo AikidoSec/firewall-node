@@ -70,6 +70,8 @@ if (!isNewHookSystemUsed()) {
   }
 }
 
+export type { DiagnosticsChannel } from "./agent/DiagnosticsChannel";
+
 export {
   setUser,
   track,

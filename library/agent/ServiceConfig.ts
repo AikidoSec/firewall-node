@@ -32,6 +32,7 @@ export class ServiceConfig {
     blocklist: IPMatcher;
     description: string;
     key: string;
+    source: string;
   }[] = [];
   private blockedUserAgentRegex: RegExp | undefined;
   // If not empty, only ips in this list are allowed to access the service
@@ -168,13 +169,20 @@ export class ServiceConfig {
 
   isIPAddressBlocked(
     ip: string
-  ): { blocked: true; reason: string } | { blocked: false } {
+  ):
+    | { blocked: true; reason: string; key: string; source: string }
+    | { blocked: false } {
     const blocklist = this.blockedIPAddresses.find((list) =>
       list.blocklist.hasWithMappedCheck(ip)
     );
 
     if (blocklist) {
-      return { blocked: true, reason: blocklist.description };
+      return {
+        blocked: true,
+        reason: blocklist.description,
+        key: blocklist.key,
+        source: blocklist.source,
+      };
     }
 
     return { blocked: false };
@@ -192,12 +200,14 @@ export class ServiceConfig {
       blocklist: IPMatcher;
       description: string;
       key: string;
+      source: string;
     }[] = [];
     for (const source of blockedIPAddresses) {
       nextBlockedIPAddresses.push({
         key: source.key,
         blocklist: await createIPMatcher(source.ips),
         description: source.description,
+        source: source.source,
       });
     }
 
