@@ -20,6 +20,12 @@ export function tryDecodeAsJWT(
     return { jwt: false };
   }
 
+  // Cheap pre-check: skip payloads that don't start with "{" or "[" (base64: "e" / "W")
+  const firstChar = parts[1].charCodeAt(0);
+  if (firstChar !== 0x65 /* e */ && firstChar !== 0x57 /* W */) {
+    return { jwt: false };
+  }
+
   try {
     return {
       jwt: true,

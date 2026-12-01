@@ -28,6 +28,65 @@ t.test("it returns payload for invalid JWT", async () => {
   });
 });
 
+t.test(
+  "it returns false if the payload is not a JSON object or array",
+  async () => {
+    t.same(tryDecodeAsJWT("invalid.aGVsbG8gd29ybGQ=.invalid"), { jwt: false });
+    t.same(tryDecodeAsJWT("invalid.ImFiYyI=.invalidinvalidinvalid"), {
+      jwt: false,
+    });
+    t.same(tryDecodeAsJWT("invalid.e3tub3Rqc29u.invalidinvalidinv"), {
+      jwt: false,
+    });
+    t.same(tryDecodeAsJWT("invalidinvalidinvalid..invalidinvalid"), {
+      jwt: false,
+    });
+  }
+);
+
+function jwtWithPayload(payload: string, encoding: "base64" | "base64url") {
+  return `header-header-header.${Buffer.from(payload).toString(encoding)}.signature`;
+}
+
+t.test("it extracts objects and arrays (base64 and base64url)", async () => {
+  for (const encoding of ["base64", "base64url"] as const) {
+    t.same(tryDecodeAsJWT(jwtWithPayload('{"a":["b",{"c":"d"}]}', encoding)), {
+      jwt: true,
+      object: { a: ["b", { c: "d" }] },
+    });
+    t.same(tryDecodeAsJWT(jwtWithPayload('["a",{"b":"c"}]', encoding)), {
+      jwt: true,
+      object: ["a", { b: "c" }],
+    });
+  }
+});
+
+t.test(
+  "it returns false for payloads sharing the first base64 character with { and [",
+  async () => {
+    for (const payload of ["xyz", "yyyy", "zzzz", "Xyz", "Yyyy", "Zzzz"]) {
+      t.same(tryDecodeAsJWT(jwtWithPayload(payload, "base64url")), {
+        jwt: false,
+      });
+    }
+  }
+);
+
+t.test("it returns false for non-container JSON and whitespace", async () => {
+  for (const payload of [
+    '"abc"',
+    "123",
+    "true",
+    "null",
+    ' {"a":"b"}',
+    "\n[]",
+  ]) {
+    t.same(tryDecodeAsJWT(jwtWithPayload(payload, "base64url")), {
+      jwt: false,
+    });
+  }
+});
+
 t.test("it returns the decoded JWT for valid JWT", async () => {
   t.same(
     tryDecodeAsJWT(
