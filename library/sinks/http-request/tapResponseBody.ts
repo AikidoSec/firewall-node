@@ -3,7 +3,7 @@ import type { AIResponseParser } from "../../ai-governance/AIResponseParser";
 import { wrap } from "../../helpers/wrap";
 
 /**
- * Passively observes the body of an HTTP response and feeds it to the parser,
+ * Passively observes the body of an HTTP response of an outgoing request and feeds it to the parser,
  * without consuming the stream or changing what the application receives.
  */
 export function tapResponseBody(
