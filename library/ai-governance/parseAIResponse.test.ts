@@ -22,6 +22,7 @@ t.test(
           outputTokens: 20,
           cacheReadTokens: 0,
           cacheWriteTokens: 0,
+          toolCalls: [],
         },
       },
       {
@@ -37,6 +38,7 @@ t.test(
           outputTokens: 20,
           cacheReadTokens: 0,
           cacheWriteTokens: 0,
+          toolCalls: [],
         },
       },
       {
@@ -58,6 +60,7 @@ t.test(
           outputTokens: 20,
           cacheReadTokens: 0,
           cacheWriteTokens: 0,
+          toolCalls: [],
         },
       },
       {
@@ -74,6 +77,7 @@ t.test(
           outputTokens: 20,
           cacheReadTokens: 0,
           cacheWriteTokens: 0,
+          toolCalls: [],
         },
       },
       {
@@ -89,6 +93,7 @@ t.test(
           outputTokens: 20,
           cacheReadTokens: 0,
           cacheWriteTokens: 0,
+          toolCalls: [],
         },
       },
       {
@@ -111,6 +116,7 @@ t.test(
           outputTokens: 20,
           cacheReadTokens: 0,
           cacheWriteTokens: 0,
+          toolCalls: [],
         },
       },
       {
@@ -127,6 +133,7 @@ t.test(
           outputTokens: 20,
           cacheReadTokens: 0,
           cacheWriteTokens: 0,
+          toolCalls: [],
         },
       },
       {
@@ -148,6 +155,7 @@ t.test(
           outputTokens: 7,
           cacheReadTokens: 10,
           cacheWriteTokens: 0,
+          toolCalls: [],
         },
       },
       {
@@ -164,6 +172,7 @@ t.test(
           outputTokens: 20,
           cacheReadTokens: 0,
           cacheWriteTokens: 0,
+          toolCalls: [],
         },
       },
       {
@@ -179,6 +188,7 @@ t.test(
           outputTokens: 20,
           cacheReadTokens: 0,
           cacheWriteTokens: 0,
+          toolCalls: [],
         },
       },
     ];
@@ -264,6 +274,7 @@ t.test("it ignores inherited model and usage fields", async (t) => {
           outputTokens: 0,
           cacheReadTokens: 0,
           cacheWriteTokens: 0,
+          toolCalls: [],
         },
         path
       );
@@ -278,6 +289,7 @@ t.test("it ignores inherited model and usage fields", async (t) => {
           outputTokens: 0,
           cacheReadTokens: 0,
           cacheWriteTokens: 0,
+          toolCalls: [],
         },
         path
       );
@@ -309,6 +321,7 @@ t.test(
       outputTokens: 0,
       cacheReadTokens: 0,
       cacheWriteTokens: 0,
+      toolCalls: [],
     });
     t.same(
       parseAIResponse(url, {
@@ -321,6 +334,7 @@ t.test(
         outputTokens: 0,
         cacheReadTokens: 0,
         cacheWriteTokens: 0,
+        toolCalls: [],
       }
     );
     t.equal(
@@ -352,6 +366,7 @@ t.test("it extracts cached tokens", async (t) => {
       outputTokens: 20,
       cacheReadTokens: 40,
       cacheWriteTokens: 7,
+      toolCalls: [],
     }
   );
   t.same(
@@ -370,6 +385,7 @@ t.test("it extracts cached tokens", async (t) => {
       outputTokens: 2,
       cacheReadTokens: 3,
       cacheWriteTokens: 4,
+      toolCalls: [],
     }
   );
   t.same(
@@ -392,6 +408,7 @@ t.test("it extracts cached tokens", async (t) => {
       outputTokens: 2,
       cacheReadTokens: 3,
       cacheWriteTokens: 4,
+      toolCalls: [],
     }
   );
 });
@@ -414,6 +431,7 @@ t.test("it adds Gemini Interactions tool-use and thought tokens", async (t) => {
       outputTokens: 27,
       cacheReadTokens: 4,
       cacheWriteTokens: 0,
+      toolCalls: [],
     }
   );
 });
@@ -430,6 +448,7 @@ t.test("it uses the agent of a Gemini interaction as model", async (t) => {
       outputTokens: 4,
       cacheReadTokens: 0,
       cacheWriteTokens: 0,
+      toolCalls: [],
     }
   );
 });
@@ -453,3 +472,194 @@ t.test(
     );
   }
 );
+
+function toolCallsOf(path: string, body: unknown) {
+  return parseAIResponse(new URL(path, "https://gateway.internal"), body)
+    ?.toolCalls;
+}
+
+t.test("it extracts tool calls from OpenAI chat completions", async (t) => {
+  t.same(
+    toolCallsOf("/v1/chat/completions", {
+      model: "gpt-4o",
+      choices: [
+        {
+          message: {
+            tool_calls: [
+              {
+                type: "function",
+                function: { name: "search", arguments: "{}" },
+              },
+              {
+                type: "function",
+                function: { name: "search", arguments: "{}" },
+              },
+              { type: "custom", custom: { name: "patch", input: "x" } },
+            ],
+          },
+        },
+        { message: { function_call: { name: "legacy" } } },
+      ],
+    }),
+    ["search", "search", "patch", "legacy"]
+  );
+});
+
+t.test("it extracts tool calls from OpenAI responses", async (t) => {
+  t.same(
+    toolCallsOf("/v1/responses", {
+      model: "gpt-4o",
+      output: [
+        { type: "message", name: "ignored" },
+        { type: "function_call", name: "search", arguments: "{}" },
+        { type: "custom_tool_call", name: "patch" },
+      ],
+    }),
+    ["search", "patch"]
+  );
+});
+
+t.test("it extracts client tool calls from Anthropic messages", async (t) => {
+  t.same(
+    toolCallsOf("/v1/messages", {
+      model: "claude",
+      content: [
+        { type: "text", text: "hi", name: "ignored" },
+        { type: "tool_use", name: "get_weather", input: {} },
+        { type: "server_tool_use", name: "web_search" },
+        { type: "mcp_tool_use", name: "mcp_tool" },
+      ],
+    }),
+    ["get_weather"]
+  );
+});
+
+t.test("it extracts tool calls from Bedrock invoke", async (t) => {
+  t.same(
+    toolCallsOf("/model/m/invoke", {
+      content: [{ type: "tool_use", name: "get_weather" }],
+    }),
+    ["get_weather"]
+  );
+});
+
+t.test("it extracts tool calls from Bedrock converse", async (t) => {
+  t.same(
+    toolCallsOf("/model/m/converse", {
+      output: {
+        message: {
+          content: [{ text: "hi" }, { toolUse: { name: "get_weather" } }],
+        },
+      },
+    }),
+    ["get_weather"]
+  );
+});
+
+t.test("it extracts tool calls from Gemini generateContent", async (t) => {
+  t.same(
+    toolCallsOf("/v1beta/models/gemini:generateContent", {
+      candidates: [
+        {
+          content: {
+            parts: [
+              { text: "hi" },
+              {
+                functionCall: { name: "get_weather", args: { city: "Paris" } },
+                thoughtSignature: "CuIBAVjVB3vLb6Ee",
+              },
+            ],
+            role: "model",
+          },
+        },
+      ],
+    }),
+    ["get_weather"]
+  );
+});
+
+t.test("it extracts tool calls from Gemini Interactions steps", async (t) => {
+  t.same(
+    toolCallsOf("/v1beta/interactions", {
+      model: "gemini",
+      usage: {},
+      steps: [
+        { type: "user_input", content: "hi" },
+        { type: "thought" },
+        { type: "function_call", id: "1", name: "lookup", arguments: {} },
+      ],
+    }),
+    ["lookup"]
+  );
+});
+
+t.test("it extracts tool calls from legacy Gemini Interactions", async (t) => {
+  t.same(
+    toolCallsOf("/v1beta/interactions", {
+      model: "gemini",
+      usage: {},
+      outputs: [{ type: "text" }, { type: "function_call", name: "lookup" }],
+    }),
+    ["lookup"]
+  );
+});
+
+t.test("it ignores malformed tool call sections", async (t) => {
+  const url = new URL("https://gateway.internal/v1/messages");
+  const bodies: unknown[] = [
+    { model: "claude", content: "text" },
+    { model: "claude", content: [null, 1, "x", [], { type: "tool_use" }] },
+    { model: "claude", content: [{ type: "tool_use", name: 5 }] },
+    { model: "claude", content: [{ type: "tool_use", name: "" }] },
+    {
+      model: "claude",
+      content: [{ type: "tool_use", name: "a".repeat(257) }],
+    },
+  ];
+  for (const body of bodies) {
+    const call = parseAIResponse(url, body);
+    t.equal(call?.model, "claude");
+    t.same(call?.toolCalls, []);
+  }
+});
+
+t.test("it ignores inherited tool call fields", async (t) => {
+  Object.defineProperty(Object.prototype, "tool_calls", {
+    value: [{ function: { name: "inherited" } }],
+    configurable: true,
+  });
+  Object.defineProperty(Object.prototype, "content", {
+    value: [{ type: "tool_use", name: "inherited" }],
+    configurable: true,
+  });
+  try {
+    t.same(
+      parseAIResponse(new URL("https://gateway.internal/v1/messages"), {
+        model: "claude",
+      })?.toolCalls,
+      []
+    );
+    t.same(
+      parseAIResponse(new URL("https://gateway.internal/v1/chat/completions"), {
+        model: "gpt",
+        choices: [{ message: {} }],
+      })?.toolCalls,
+      []
+    );
+  } finally {
+    delete (Object.prototype as Record<string, unknown>).tool_calls;
+    delete (Object.prototype as Record<string, unknown>).content;
+  }
+});
+
+t.test("it limits the number of tool calls per response", async (t) => {
+  const content = Array.from({ length: 1000 }, () => ({
+    type: "tool_use",
+    name: "x",
+  }));
+  const call = parseAIResponse(
+    new URL("https://gateway.internal/v1/messages"),
+    { model: "claude", content }
+  );
+  t.equal(call?.toolCalls.length, 100);
+});

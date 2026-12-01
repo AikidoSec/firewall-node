@@ -234,6 +234,7 @@ function generateHeartbeatEvent(): Event {
     users: [],
     packages: [],
     ai: [],
+    aiTools: [],
   };
 }
 
