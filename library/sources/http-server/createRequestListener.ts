@@ -13,6 +13,7 @@ import { blockIPsAndBots } from "./blockIPsAndBots";
 import { contextFromRequest } from "./contextFromRequest";
 import { readBodyStream } from "./readBodyStream";
 import { shouldDiscoverRoute } from "./shouldDiscoverRoute";
+import { trySidequest } from "./trySidequest";
 
 export function createRequestListener(
   listener: Function,
@@ -38,7 +39,8 @@ export function createRequestListener(
         module,
         agent,
         "",
-        readBodyAndRateLimit
+        readBodyAndRateLimit,
+        undefined
       );
     }
 
@@ -55,7 +57,8 @@ export function createRequestListener(
       module,
       agent,
       result.body,
-      readBodyAndRateLimit
+      readBodyAndRateLimit,
+      result.bodyText
     );
   };
 }
@@ -70,7 +73,8 @@ function callListenerWithContext(
   module: string,
   agent: Agent,
   body: unknown,
-  shouldRateLimit: boolean
+  shouldRateLimit: boolean,
+  bodyText: string | undefined
 ) {
   const context = contextFromRequest(req, body, module);
 
@@ -101,6 +105,34 @@ function callListenerWithContext(
     // For certain frameworks, e.g. next.js, we need to do this here so that it works out of the box
     if (shouldRateLimit && applyRateLimiting(res)) {
       return;
+    }
+
+    if (context && context.remoteAddress) {
+      const sidequest = agent.getSidequest();
+      const ip = context.remoteAddress;
+      const settings = sidequest?.getSettingsForIP(ip);
+
+      if (sidequest && settings) {
+        return trySidequest({
+          req,
+          res,
+          agent,
+          context,
+          sidequest,
+          ip,
+          settings,
+          bodyText,
+        })
+          .catch(() => false)
+          .then((handled) => {
+            if (handled) {
+              req[countedRequest] = true;
+              return;
+            }
+
+            return listener(req, res);
+          });
+      }
     }
 
     return listener(req, res);

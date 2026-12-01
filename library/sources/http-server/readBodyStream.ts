@@ -15,6 +15,7 @@ type BodyReadResult =
   | {
       success: true;
       body: unknown;
+      bodyText: string;
     }
   | {
       success: false;
@@ -128,6 +129,7 @@ export async function readBodyStream(
       body: {
         fields: bodyFields,
       },
+      bodyText,
     };
   }
 
@@ -136,11 +138,13 @@ export async function readBodyStream(
     return {
       success: true,
       body: parsedBodyText,
+      bodyText,
     };
   }
 
   return {
     success: true,
     body: undefined,
+    bodyText,
   };
 }

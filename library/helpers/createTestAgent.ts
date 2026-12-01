@@ -7,6 +7,8 @@ import { ReportingAPIForTesting } from "../agent/api/ReportingAPIForTesting";
 import type { Token } from "../agent/api/Token";
 import type { Logger } from "../agent/logger/Logger";
 import { LoggerNoop } from "../agent/logger/LoggerNoop";
+import type { SidequestAPI } from "../agent/sidequest/SidequestAPI";
+import { SidequestAPIForTesting } from "../agent/sidequest/SidequestAPIForTesting";
 import { wrap } from "./wrap";
 
 /**
@@ -20,6 +22,7 @@ export function createTestAgent(opts?: {
   serverless?: string;
   suppressConsoleLog?: boolean;
   fetchListsAPI?: FetchListsAPI;
+  sidequestAPI?: SidequestAPI;
 }) {
   if (opts?.suppressConsoleLog ?? true) {
     wrap(console, "log", function log() {
@@ -34,7 +37,8 @@ export function createTestAgent(opts?: {
     opts?.token, // Defaults to undefined
     opts?.serverless, // Defaults to undefined
     false, // During tests this is controlled by the AIKIDO_TEST_NEW_INSTRUMENTATION env var
-    opts?.fetchListsAPI ?? new FetchListsAPIForTesting()
+    opts?.fetchListsAPI ?? new FetchListsAPIForTesting(),
+    opts?.sidequestAPI ?? new SidequestAPIForTesting()
   );
 
   setInstance(agent);
