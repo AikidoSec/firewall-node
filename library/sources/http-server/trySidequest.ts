@@ -170,13 +170,6 @@ export async function trySidequest({
     return false;
   }
 
-  if (method === "POST") {
-    const contentLength = parseInt(req.headers["content-length"] ?? "", 10);
-    if (contentLength > settings.maxBodySizeBytes) {
-      return false;
-    }
-  }
-
   const deadline = performance.now() + settings.responseTimeoutMs;
   const remaining = () => Math.floor(deadline - performance.now());
 
@@ -186,10 +179,20 @@ export async function trySidequest({
   );
 
   if (result?.kind === "form") {
+    if (method !== "POST" || req.headers["content-encoding"] !== undefined) {
+      return false;
+    }
+
+    const contentType = req.headers["content-type"]
+      ?.split(";")[0]
+      .trim()
+      .toLowerCase();
+    const contentLength = Number(req.headers["content-length"]);
+    const timeoutInMS = remaining();
     if (
-      method !== "POST" ||
-      req.headers["content-encoding"] !== undefined ||
-      remaining() <= 0
+      contentType !== "application/x-www-form-urlencoded" ||
+      contentLength > settings.maxBodySizeBytes ||
+      timeoutInMS <= 0
     ) {
       return false;
     }
@@ -198,15 +201,13 @@ export async function trySidequest({
     const body =
       bodyText !== undefined
         ? Buffer.from(bodyText)
-        : await readRequestBody(req, settings.maxBodySizeBytes, remaining());
-    if (!body) {
+        : await readRequestBody(req, settings.maxBodySizeBytes, timeoutInMS);
+    if (!body || body.length > settings.maxBodySizeBytes) {
       return false;
     }
 
     const fields = extractSidequestFields({
       body,
-      contentType: req.headers["content-type"],
-      maxBodySizeBytes: settings.maxBodySizeBytes,
       challengeHash: form.challengeHash,
       allowedFields: form.bodyFields,
     });

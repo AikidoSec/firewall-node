@@ -1,28 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createSafeObject } from "../../helpers/createSafeObject";
 
-function parseJSONFields(body: string): Record<string, string> | undefined {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(body);
-  } catch {
-    return undefined;
-  }
-
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    return undefined;
-  }
-
-  const fields: Record<string, string> = createSafeObject({});
-  for (const [name, value] of Object.entries(parsed)) {
-    if (typeof value === "string") {
-      fields[name] = value;
-    }
-  }
-
-  return fields;
-}
-
 function parseURLEncodedFields(
   body: string
 ): Record<string, string> | undefined {
@@ -51,31 +29,14 @@ function isChallengeValid(challenge: string, expectedHash: string): boolean {
 
 export function extractSidequestFields({
   body,
-  contentType,
-  maxBodySizeBytes,
   challengeHash,
   allowedFields,
 }: {
   body: Buffer;
-  contentType: string | undefined;
-  maxBodySizeBytes: number;
   challengeHash: string;
   allowedFields: string[];
 }): Record<string, string> | undefined {
-  if (body.length === 0 || body.length > maxBodySizeBytes || !contentType) {
-    return undefined;
-  }
-
-  const mediaType = contentType.split(";")[0].trim().toLowerCase();
-  const text = body.toString("utf-8");
-
-  let fields: Record<string, string> | undefined;
-  if (mediaType === "application/json") {
-    fields = parseJSONFields(text);
-  } else if (mediaType === "application/x-www-form-urlencoded") {
-    fields = parseURLEncodedFields(text);
-  }
-
+  const fields = parseURLEncodedFields(body.toString("utf-8"));
   if (!fields) {
     return undefined;
   }

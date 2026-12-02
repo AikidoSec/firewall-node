@@ -259,6 +259,24 @@ const formResponse = {
 };
 const formHeaders = { "Content-Type": "application/x-www-form-urlencoded" };
 
+t.test(
+  "it looks up POST decoys without applying form body limits",
+  async (t) => {
+    const body = JSON.stringify({ value: "x".repeat(100) });
+    cloud.lookup = () => decoy();
+    const res = await send("/x", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Content-Length": String(body.length),
+      },
+      body,
+    });
+    t.equal(res.body, "decoy");
+    t.same(appCalls, []);
+  }
+);
+
 t.test("it submits form fields for POST continuations", async (t) => {
   cloud.lookup = () => formResponse;
   cloud.submit = () =>
@@ -266,7 +284,9 @@ t.test("it submits form fields for POST continuations", async (t) => {
 
   const res = await send("/verify/", {
     method: "POST",
-    headers: formHeaders,
+    headers: {
+      "Content-Type": "Application/X-WWW-Form-Urlencoded; charset=utf-8",
+    },
     body: "challenge=secret&answer=42&password=hunter2",
   });
   t.equal(res.body, "archive");
@@ -300,17 +320,22 @@ t.test("it preserves the body for the app on fallthrough", async (t) => {
   t.equal(cloud.submissions.length, 1);
 
   body = "challenge=secret&answer=" + "x".repeat(200);
-  res = await send("/verify/", { method: "POST", headers: formHeaders, body });
+  res = await send("/verify/", {
+    method: "POST",
+    headers: { ...formHeaders, "Content-Length": String(body.length) },
+    body,
+  });
   t.equal(res.status, 201);
   t.equal(appCalls[2].body, body);
   t.equal(cloud.submissions.length, 1);
 
-  body = "challenge=secret";
+  body = JSON.stringify({ challenge: "secret", answer: "42" });
   res = await send("/verify/", {
     method: "POST",
-    headers: { "Content-Type": "text/plain" },
+    headers: { "Content-Type": "application/json" },
     body,
   });
+  t.equal(res.status, 201);
   t.equal(appCalls[3].body, body);
   t.equal(cloud.submissions.length, 1);
 });
