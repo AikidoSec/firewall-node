@@ -64,6 +64,7 @@ export function createRequestListener(
 // Use symbol to avoid conflicts with other properties
 const countedRequest = Symbol("__zen_request_counted__");
 const sidequestChecked = Symbol("__zen_sidequest_checked__");
+let inflightSidequestRequests = 0;
 
 function callListenerWithContext(
   listener: Function,
@@ -117,6 +118,11 @@ function callListenerWithContext(
         // Nested request listeners (e.g. socket.io) would look up the request again
         req[sidequestChecked] = true;
 
+        if (inflightSidequestRequests >= settings.maxInflightRequests) {
+          return listener(req, res);
+        }
+
+        inflightSidequestRequests++;
         return trySidequest({
           req,
           res,
@@ -126,6 +132,9 @@ function callListenerWithContext(
           ip,
           settings,
         })
+          .finally(() => {
+            inflightSidequestRequests--;
+          })
           .catch(() => false)
           .then((handled) => {
             if (handled) {

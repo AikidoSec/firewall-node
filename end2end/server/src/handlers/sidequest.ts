@@ -9,6 +9,7 @@ type SidequestFixture = {
     sidequestIPs: string[];
     responseTimeoutMs: number;
     maxBodySizeBytes: number;
+    maxInflightRequests: number;
   };
   lookupResponses: {
     path: string;

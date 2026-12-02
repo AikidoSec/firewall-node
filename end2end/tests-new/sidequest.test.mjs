@@ -72,6 +72,7 @@ async function startApp(t) {
       sidequestIPs: [IP],
       responseTimeoutMs: 300,
       maxBodySizeBytes: 64,
+      maxInflightRequests: 100,
     },
     lookupResponses: [
       { path: DECOY_PATH, method: "GET", response: lookupDecoy },

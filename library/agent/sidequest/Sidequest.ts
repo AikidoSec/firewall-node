@@ -20,6 +20,7 @@ const MAX_BODY_SIZE_BYTES = 32 * 1024;
 export type SidequestSettings = {
   responseTimeoutMs: number;
   maxBodySizeBytes: number;
+  maxInflightRequests: number;
 };
 
 export class Sidequest {
@@ -29,6 +30,7 @@ export class Sidequest {
   private settings: SidequestSettings = {
     responseTimeoutMs: 0,
     maxBodySizeBytes: 0,
+    maxInflightRequests: 0,
   };
   private interval: NodeJS.Timeout | undefined = undefined;
   private lastEventRefreshAt = performance.now() - EVENT_REFRESH_THROTTLE_MS;
@@ -98,7 +100,8 @@ export class Sidequest {
       !isPositiveInteger(data.updatedAt) ||
       typeof data.enabled !== "boolean" ||
       !isPositiveInteger(data.responseTimeoutMs) ||
-      !isPositiveInteger(data.maxBodySizeBytes)
+      !isPositiveInteger(data.maxBodySizeBytes) ||
+      !isPositiveInteger(data.maxInflightRequests)
     ) {
       this.logger.log("Ignoring invalid Sidequest config");
       return;
@@ -121,6 +124,7 @@ export class Sidequest {
         MAX_RESPONSE_TIMEOUT_MS
       ),
       maxBodySizeBytes: Math.min(data.maxBodySizeBytes, MAX_BODY_SIZE_BYTES),
+      maxInflightRequests: data.maxInflightRequests,
     };
   }
 

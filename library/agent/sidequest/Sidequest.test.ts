@@ -13,6 +13,7 @@ function config(overrides: Record<string, unknown> = {}) {
     sidequestIPs: ["1.2.3.4", "2001:db8::1", "5.6.7.8"],
     responseTimeoutMs: 200,
     maxBodySizeBytes: 4096,
+    maxInflightRequests: 100,
     ...overrides,
   };
 }
@@ -63,6 +64,7 @@ t.test("it fetches the config", async (t) => {
   t.same(sidequest.getSettingsForIP("1.2.3.4"), {
     responseTimeoutMs: 200,
     maxBodySizeBytes: 4096,
+    maxInflightRequests: 100,
   });
   t.ok(sidequest.getSettingsForIP("::ffff:1.2.3.4"));
   t.ok(sidequest.getSettingsForIP("2001:DB8:0:0:0:0:0:1"));
@@ -86,14 +88,18 @@ t.test("it limits the timeout and body size", async (t) => {
   t.same(sidequest.getSettingsForIP("1.2.3.4"), {
     responseTimeoutMs: 1000,
     maxBodySizeBytes: 32 * 1024,
+    maxInflightRequests: 100,
   });
 });
 
 t.test("it ignores invalid configs and keeps the last one", async (t) => {
-  const { sidequest } = await setup([
+  const responses = [
     config(),
     config({ updatedAt: later, responseTimeoutMs: 0 }),
     config({ updatedAt: later, maxBodySizeBytes: 1.5 }),
+    ...[undefined, 0, -1, 1.5, "100"].map((maxInflightRequests) =>
+      config({ updatedAt: later, enabled: false, maxInflightRequests })
+    ),
     config({ updatedAt: later, sidequestIPs: ["nope"] }),
     config({ updatedAt: later, sidequestIPs: "1.2.3.4" }),
     config({ updatedAt: undefined }),
@@ -103,8 +109,9 @@ t.test("it ignores invalid configs and keeps the last one", async (t) => {
     "not an object",
     500,
     204,
-  ]);
-  for (let i = 0; i < 12; i++) {
+  ];
+  const { sidequest } = await setup(responses);
+  for (let i = 0, count = responses.length; i < count; i++) {
     await sidequest.refresh();
     t.ok(sidequest.getSettingsForIP("1.2.3.4"), `refresh ${i}`);
   }
