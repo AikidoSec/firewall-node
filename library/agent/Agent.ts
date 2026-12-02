@@ -14,6 +14,7 @@ import type {
   DetectedAttack,
   DetectedAttackWave,
   CustomEvent,
+  McpServer,
 } from "./api/Event";
 import { Token } from "./api/Token";
 import { Kind } from "./Attack";
@@ -58,6 +59,7 @@ export class Agent {
   private packages = new Packages(5000);
   private timeoutInMS = 30 * 1000;
   private hostnames = new Hostnames(200);
+  private readonly mcpServers = new Map<string, McpServer>();
   private users = new Users(1000);
   private serviceConfig = new ServiceConfig([], Date.now(), [], []);
   private routes: Routes = new Routes(200);
@@ -378,6 +380,7 @@ export class Agent {
       const aiStats = this.aiStatistics.getStats();
       const routes = this.routes.asArray();
       const outgoingDomains = this.hostnames.asArray();
+      const mcpServers = Array.from(this.mcpServers.values());
       const users = this.users.asArray();
       const packages = this.packages.asArray();
       const endedAt = Date.now();
@@ -385,6 +388,7 @@ export class Agent {
       this.aiStatistics.reset();
       this.routes.clear();
       this.hostnames.clear();
+      this.mcpServers.clear();
       this.users.clear();
       this.packages.clear();
       const response = await this.api.report(
@@ -404,6 +408,7 @@ export class Agent {
           ai: aiStats,
           packages,
           hostnames: outgoingDomains,
+          mcpServers,
           routes: routes,
           users: users,
           middlewareInstalled: this.middlewareInstalled,
@@ -669,6 +674,13 @@ export class Agent {
 
   onConnectHostname(hostname: string, port: number) {
     this.hostnames.add(hostname, port);
+  }
+
+  onMcpServer(url: URL) {
+    if (!this.token || this.mcpServers.size >= 200) {
+      return;
+    }
+    this.mcpServers.set(url.origin, { url: url.origin });
   }
 
   onRouteExecute(context: Context) {
