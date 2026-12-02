@@ -167,12 +167,24 @@ function send(
 }
 
 t.test("it serves a decoy instead of calling the app", async (t) => {
-  cloud.lookup = () => decoy();
+  cloud.lookup = () =>
+    decoy({
+      headers: {
+        "Content-Type": "text/plain",
+        "Cache-Control": "public",
+        "X-Decoy": "backup",
+        "Content-Length": "1",
+        "Transfer-Encoding": "chunked",
+      },
+    });
   const res = await send("/Some%2Fpath/?q=1#frag");
   t.equal(res.status, 200);
   t.equal(res.body, "decoy");
   t.equal(res.headers["cache-control"], "no-store");
   t.equal(res.headers["content-type"], "text/plain");
+  t.equal(res.headers["x-decoy"], "backup");
+  t.equal(res.headers["content-length"], "5");
+  t.notOk("transfer-encoding" in res.headers);
   t.same(appCalls, []);
   t.equal(cloud.lookups[0].payload.path, "/Some%2Fpath/");
   t.equal(cloud.lookups[0].payload.method, "GET");
@@ -220,8 +232,11 @@ t.test("it skips requests it must not intercept", async (t) => {
 });
 
 t.test("it falls back to the app on an invalid decoy", async (t) => {
-  cloud.lookup = () => decoy({ headers: { "Set-Cookie": "a=b" } });
-  t.equal((await send("/x")).status, 201);
+  cloud.lookup = () =>
+    decoy({ headers: { "X-Decoy": "backup", "Content-Type": "\u0001" } });
+  const res = await send("/x");
+  t.equal(res.status, 201);
+  t.notOk("x-decoy" in res.headers);
   cloud.lookup = () => decoy({ status: 99 });
   t.equal((await send("/x")).status, 201);
   cloud.lookup = () => ({ kind: "form" });

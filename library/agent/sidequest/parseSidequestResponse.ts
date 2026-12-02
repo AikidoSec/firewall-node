@@ -1,3 +1,4 @@
+import { validateHeaderName, validateHeaderValue } from "node:http";
 import { createSafeObject } from "../../helpers/createSafeObject";
 import { isPlainObject } from "../../helpers/isPlainObject";
 import type {
@@ -5,37 +6,6 @@ import type {
   SidequestForm,
   SidequestResponse,
 } from "./SidequestAPI";
-
-const ALLOWED_HEADERS = new Set([
-  "content-type",
-  "content-disposition",
-  "retry-after",
-  "cache-control",
-  "x-content-type-options",
-  "location",
-]);
-
-function hasControlCharacters(value: string): boolean {
-  return value.includes("\r") || value.includes("\n") || value.includes("\0");
-}
-
-function isValidLocation(value: string): boolean {
-  // Decoy navigation must remain on this origin
-  if (
-    !value.startsWith("/") ||
-    value.startsWith("//") ||
-    value.includes("\\")
-  ) {
-    return false;
-  }
-
-  try {
-    const url = new URL(value, "http://localhost");
-    return url.host === "localhost";
-  } catch {
-    return false;
-  }
-}
 
 function parseDecoy(data: Record<string, unknown>): SidequestDecoy | undefined {
   const { status, headers, bodyBase64 } = data;
@@ -69,16 +39,14 @@ function parseDecoy(data: Record<string, unknown>): SidequestDecoy | undefined {
     }
 
     for (const [name, value] of Object.entries(headers)) {
-      if (typeof value !== "string" || hasControlCharacters(value)) {
+      if (typeof value !== "string") {
         return undefined;
       }
 
-      const lower = name.toLowerCase();
-      if (!ALLOWED_HEADERS.has(lower)) {
-        return undefined;
-      }
-
-      if (lower === "location" && !isValidLocation(value)) {
+      try {
+        validateHeaderName(name);
+        validateHeaderValue(name, value);
+      } catch {
         return undefined;
       }
 

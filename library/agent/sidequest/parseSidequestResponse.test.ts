@@ -26,7 +26,10 @@ t.test("it parses a decoy", async (t) => {
     parseSidequestResponse({
       kind: "decoy",
       status: 302,
-      headers: { Location: "/backups/backup-index.html" },
+      headers: {
+        Location: "https://example.com/backup-index.html",
+        "X-Decoy": "backup",
+      },
     })?.kind,
     "decoy"
   );
@@ -47,13 +50,10 @@ t.test("it rejects invalid decoys", async (t) => {
     { kind: "decoy", status: 200, bodyBase64: 1 },
     { kind: "decoy", status: 204, bodyBase64: "dGVzdA==" },
     { kind: "decoy", status: 200, headers: [] },
-    { kind: "decoy", status: 200, headers: { "Set-Cookie": "a=b" } },
+    { kind: "decoy", status: 200, headers: { "Invalid Header": "a" } },
     { kind: "decoy", status: 200, headers: { "Content-Type": 1 } },
     { kind: "decoy", status: 200, headers: { "Content-Type": "a\r\nb: c" } },
-    { kind: "decoy", status: 302, headers: { Location: "https://evil.com" } },
-    { kind: "decoy", status: 302, headers: { Location: "//evil.com" } },
-    { kind: "decoy", status: 302, headers: { Location: "/\\evil.com" } },
-    { kind: "decoy", status: 302, headers: { Location: "relative" } },
+    { kind: "decoy", status: 200, headers: { "Content-Type": "\u0001" } },
   ];
 
   for (const value of invalid) {

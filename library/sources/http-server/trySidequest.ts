@@ -20,6 +20,12 @@ const SKIPPED_HEADERS = [
   "if-unmodified-since",
 ];
 
+const FRAMING_HEADERS = new Set([
+  "content-length",
+  "transfer-encoding",
+  "trailer",
+]);
+
 type Method = "GET" | "HEAD" | "POST";
 
 function isSupportedMethod(method: string | undefined): method is Method {
@@ -106,7 +112,9 @@ function sendDecoy(
 ) {
   res.statusCode = decoy.status;
   for (const [name, value] of Object.entries(decoy.headers)) {
-    res.setHeader(name, value);
+    if (!FRAMING_HEADERS.has(name.toLowerCase())) {
+      res.setHeader(name, value);
+    }
   }
   res.setHeader("Cache-Control", "no-store");
 
