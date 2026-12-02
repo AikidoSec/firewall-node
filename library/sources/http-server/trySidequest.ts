@@ -36,69 +36,24 @@ function getRawPath(url: string | undefined): string | undefined {
 
 async function readFormBodyForSidequest(
   req: IncomingMessage,
-  limit: number,
-  timeoutInMS: number
+  limit: number
 ): Promise<Buffer | undefined> {
-  if (
-    !req.readable ||
-    req.readableEncoding ||
-    req.readableFlowing ||
-    req.listenerCount("data") > 0 ||
-    req.listenerCount("readable") > 0
-  ) {
+  // Browsers send Content-Length for forms, and Node stops the body there
+  const length = Number(req.headers["content-length"]);
+  if (!Number.isInteger(length) || length > limit) {
     return undefined;
   }
 
   const chunks: Buffer[] = [];
-  let size = 0;
-  const readToEnd = await new Promise<boolean>((resolve) => {
-    const timer = setTimeout(onIncomplete, timeoutInMS);
-    timer.unref();
-
-    function finish(complete: boolean) {
-      clearTimeout(timer);
-      req.off("readable", onReadable);
-      req.off("end", onEnd);
-      req.off("error", onIncomplete);
-      req.off("close", onIncomplete);
-
-      // Restore the consumed prefix before the unread bytes on the live stream.
-      if (!complete && size > 0 && !req.destroyed) {
-        req.unshift(Buffer.concat(chunks, size));
-      }
-      resolve(complete);
+  try {
+    for await (const chunk of req) {
+      chunks.push(chunk);
     }
-
-    function onReadable() {
-      if (size + req.readableLength > limit) {
-        finish(false);
-        return;
-      }
-      const chunk: Buffer | null = req.read();
-      if (chunk !== null) {
-        chunks.push(chunk);
-        size += chunk.length;
-      }
-    }
-
-    function onEnd() {
-      finish(true);
-    }
-
-    function onIncomplete() {
-      finish(false);
-    }
-
-    req.on("readable", onReadable);
-    req.on("end", onEnd);
-    req.on("error", onIncomplete);
-    req.on("close", onIncomplete);
-  });
-  if (!readToEnd) {
+  } catch {
     return undefined;
   }
 
-  const body = Buffer.concat(chunks, size);
+  const body = Buffer.concat(chunks);
   const stream = new Readable({ read() {} });
   stream.push(body);
   stream.push(null);
@@ -158,19 +113,11 @@ async function submitContinuation({
   if (contentType !== "application/x-www-form-urlencoded") {
     return undefined;
   }
-  if (Number(req.headers["content-length"]) > maxBodySizeBytes) {
+  if (remainingMs() <= 0) {
     return undefined;
   }
 
-  const readTimeoutMs = remainingMs();
-  if (readTimeoutMs <= 0) {
-    return undefined;
-  }
-  const body = await readFormBodyForSidequest(
-    req,
-    maxBodySizeBytes,
-    readTimeoutMs
-  );
+  const body = await readFormBodyForSidequest(req, maxBodySizeBytes);
   if (!body) {
     return undefined;
   }
