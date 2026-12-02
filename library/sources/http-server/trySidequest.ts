@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "http";
-import { PassThrough } from "stream";
+import { Readable } from "node:stream";
 import type { Agent } from "../../agent/Agent";
 import type { Context } from "../../agent/Context";
 import type {
@@ -41,50 +41,50 @@ function getRawPath(url: string | undefined): string | undefined {
   return end === -1 ? url : url.slice(0, end);
 }
 
-function readRequestBody(
+async function readRequestBody(
   req: IncomingMessage,
   limit: number,
   timeoutInMS: number
 ): Promise<Buffer | undefined> {
-  return new Promise((resolve) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    let done = false;
-    // Take a reference before replaceRequestBody overrides it
-    const pipe = req.pipe.bind(req);
+  if (
+    !req.readable ||
+    req.readableEncoding ||
+    req.readableFlowing ||
+    req.listenerCount("data") > 0 ||
+    req.listenerCount("readable") > 0
+  ) {
+    return undefined;
+  }
+
+  const chunks: Buffer[] = [];
+  let size = 0;
+  const complete = await new Promise<boolean>((resolve) => {
+    const timer = setTimeout(onIncomplete, timeoutInMS);
+    timer.unref();
 
     function finish(complete: boolean) {
-      if (done) {
-        return;
-      }
-      done = true;
       clearTimeout(timer);
-      req.removeListener("data", onData);
-      req.removeListener("end", onEnd);
-      req.removeListener("error", onError);
-      req.pause();
+      req.off("readable", onReadable);
+      req.off("end", onEnd);
+      req.off("error", onIncomplete);
+      req.off("close", onIncomplete);
 
-      const stream = new PassThrough();
-      for (const chunk of chunks) {
-        stream.write(chunk);
+      // Restore the consumed prefix before the unread bytes on the live stream.
+      if (!complete && size > 0 && !req.destroyed) {
+        req.unshift(Buffer.concat(chunks, size));
       }
-
-      if (complete) {
-        stream.end();
-      } else {
-        pipe(stream);
-      }
-      replaceRequestBody(req, stream);
-
-      resolve(complete ? Buffer.concat(chunks) : undefined);
+      resolve(complete);
     }
 
-    function onData(chunk: Buffer | string) {
-      const buffer = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
-      chunks.push(buffer);
-      size += buffer.length;
-      if (size > limit) {
+    function onReadable() {
+      if (size + req.readableLength > limit) {
         finish(false);
+        return;
+      }
+      const chunk: Buffer | null = req.read();
+      if (chunk !== null) {
+        chunks.push(chunk);
+        size += chunk.length;
       }
     }
 
@@ -92,17 +92,25 @@ function readRequestBody(
       finish(true);
     }
 
-    function onError() {
+    function onIncomplete() {
       finish(false);
     }
 
-    const timer = setTimeout(() => finish(false), timeoutInMS);
-    timer.unref();
-
-    req.on("data", onData);
+    req.on("readable", onReadable);
     req.on("end", onEnd);
-    req.on("error", onError);
+    req.on("error", onIncomplete);
+    req.on("close", onIncomplete);
   });
+  if (!complete) {
+    return undefined;
+  }
+
+  const body = Buffer.concat(chunks, size);
+  const stream = new Readable({ read() {} });
+  stream.push(body);
+  stream.push(null);
+  replaceRequestBody(req, stream);
+  return body;
 }
 
 function sendDecoy(
@@ -139,7 +147,6 @@ export async function trySidequest({
   sidequest,
   ip,
   settings,
-  bodyText,
 }: {
   req: IncomingMessage;
   res: ServerResponse;
@@ -148,7 +155,6 @@ export async function trySidequest({
   sidequest: Sidequest;
   ip: string;
   settings: SidequestSettings;
-  bodyText: string | undefined;
 }): Promise<boolean> {
   const method = req.method;
   if (!isSupportedMethod(method)) {
@@ -198,11 +204,12 @@ export async function trySidequest({
     }
 
     const form = result;
-    const body =
-      bodyText !== undefined
-        ? Buffer.from(bodyText)
-        : await readRequestBody(req, settings.maxBodySizeBytes, timeoutInMS);
-    if (!body || body.length > settings.maxBodySizeBytes) {
+    const body = await readRequestBody(
+      req,
+      settings.maxBodySizeBytes,
+      timeoutInMS
+    );
+    if (!body) {
       return false;
     }
 

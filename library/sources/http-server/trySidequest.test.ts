@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
-import type { IncomingHttpHeaders } from "node:http";
+import type { ClientRequest, IncomingHttpHeaders } from "node:http";
+import { Readable } from "node:stream";
+import { text } from "node:stream/consumers";
 import * as t from "tap";
 import { Token } from "../../agent/api/Token";
 import { ReportingAPIForTesting } from "../../agent/api/ReportingAPIForTesting";
@@ -108,19 +110,20 @@ t.before(async () => {
 t.teardown(() => cloudServer.close());
 
 let appCalls: { method?: string; url?: string; body: string }[] = [];
+let onAppStart: (() => void) | undefined;
 let server: import("http").Server;
 let port = 0;
 
 t.before(async () => {
   server = (require("http") as typeof import("http")).createServer(
-    (req, res) => {
-      let body = "";
-      req.on("data", (chunk) => (body += chunk));
-      req.on("end", () => {
-        appCalls.push({ method: req.method, url: req.url, body });
-        res.statusCode = 201;
-        res.end("app");
-      });
+    async (req, res) => {
+      onAppStart?.();
+      const body = await text(
+        typeof Readable.toWeb === "function" ? Readable.toWeb(req) : req
+      );
+      appCalls.push({ method: req.method, url: req.url, body });
+      res.statusCode = 201;
+      res.end("app");
     }
   );
   await new Promise<void>((resolve) => server.listen(0, "::1", resolve));
@@ -135,6 +138,7 @@ t.teardown(() => server?.close());
 
 t.beforeEach(() => {
   appCalls = [];
+  onAppStart = undefined;
   cloud.lookups = [];
   cloud.submissions = [];
   cloud.lookup = () => undefined;
@@ -148,7 +152,11 @@ function send(
     method = "GET",
     headers = {},
     body,
-  }: { method?: string; headers?: Record<string, string>; body?: string } = {}
+  }: {
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string | ((req: ClientRequest) => void);
+  } = {}
 ): Promise<{ status: number; body: string; headers: IncomingHttpHeaders }> {
   return new Promise((resolve, reject) => {
     const req = http.request(
@@ -162,7 +170,14 @@ function send(
       }
     );
     req.on("error", reject);
-    req.end(body);
+    req.setTimeout(3000, () =>
+      req.destroy(new Error("Test request timed out"))
+    );
+    if (typeof body === "function") {
+      body(req);
+    } else {
+      req.end(body);
+    }
   });
 }
 
@@ -322,7 +337,7 @@ t.test("it preserves the body for the app on fallthrough", async (t) => {
   body = "challenge=secret&answer=" + "x".repeat(200);
   res = await send("/verify/", {
     method: "POST",
-    headers: { ...formHeaders, "Content-Length": String(body.length) },
+    headers: { ...formHeaders, "Transfer-Encoding": "chunked" },
     body,
   });
   t.equal(res.status, 201);
@@ -339,6 +354,24 @@ t.test("it preserves the body for the app on fallthrough", async (t) => {
   t.equal(appCalls[3].body, body);
   t.equal(cloud.submissions.length, 1);
 });
+
+t.test(
+  "it restores the prefix when reading a continuation times out",
+  async (t) => {
+    cloud.lookup = () => formResponse;
+    const res = await send("/verify/", {
+      method: "POST",
+      headers: formHeaders,
+      body(req) {
+        onAppStart = () => req.end("&answer=42");
+        req.write("challenge=secret");
+      },
+    });
+    t.equal(res.status, 201);
+    t.equal(appCalls[0]?.body, "challenge=secret&answer=42");
+    t.same(cloud.submissions, []);
+  }
+);
 
 t.test("it does not submit forms for GET", async (t) => {
   cloud.lookup = () => formResponse;

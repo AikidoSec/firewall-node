@@ -39,8 +39,7 @@ export function createRequestListener(
         module,
         agent,
         "",
-        readBodyAndRateLimit,
-        undefined
+        readBodyAndRateLimit
       );
     }
 
@@ -57,8 +56,7 @@ export function createRequestListener(
       module,
       agent,
       result.body,
-      readBodyAndRateLimit,
-      result.bodyText
+      readBodyAndRateLimit
     );
   };
 }
@@ -73,8 +71,7 @@ function callListenerWithContext(
   module: string,
   agent: Agent,
   body: unknown,
-  shouldRateLimit: boolean,
-  bodyText: string | undefined
+  shouldRateLimit: boolean
 ) {
   const context = contextFromRequest(req, body, module);
 
@@ -121,7 +118,6 @@ function callListenerWithContext(
           sidequest,
           ip,
           settings,
-          bodyText,
         })
           .catch(() => false)
           .then((handled) => {
