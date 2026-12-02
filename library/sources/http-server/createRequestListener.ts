@@ -63,10 +63,14 @@ export function createRequestListener(
 
 // Use symbol to avoid conflicts with other properties
 const countedRequest = Symbol("__zen_request_counted__");
+const sidequestChecked = Symbol("__zen_sidequest_checked__");
 
 function callListenerWithContext(
   listener: Function,
-  req: IncomingMessage & { [countedRequest]?: boolean },
+  req: IncomingMessage & {
+    [countedRequest]?: boolean;
+    [sidequestChecked]?: boolean;
+  },
   res: ServerResponse,
   module: string,
   agent: Agent,
@@ -104,12 +108,15 @@ function callListenerWithContext(
       return;
     }
 
-    if (context && context.remoteAddress) {
+    if (context && context.remoteAddress && !req[sidequestChecked]) {
       const sidequest = agent.getSidequest();
       const ip = context.remoteAddress;
       const settings = sidequest?.getSettingsForIP(ip);
 
       if (sidequest && settings) {
+        // Nested request listeners (e.g. socket.io) would look up the request again
+        req[sidequestChecked] = true;
+
         return trySidequest({
           req,
           res,
