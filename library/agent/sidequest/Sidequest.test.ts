@@ -182,8 +182,8 @@ t.test("it ignores invalid realtime IP updates", async (t) => {
     { added: ["9.9.9.9"], removed: [] },
     { added: ["9.9.9.9"], updatedAt },
     { added: [], removed: "1.2.3.4", updatedAt },
-    { added: ["9.9.9.9", "invalid"], removed: [], updatedAt },
-    { added: [], removed: ["1.2.3.4", "invalid"], updatedAt },
+    { added: ["9.9.9.9", "invalid"], removed: ["1.2.3.4"], updatedAt },
+    { added: ["9.9.9.9"], removed: ["1.2.3.4", "invalid"], updatedAt },
     { added: ["9.9.9.9"], removed: ["9.9.9.9"], updatedAt },
     { added: ["9.9.9.9"], removed: [], updatedAt: "1796040005000" },
     { added: ["9.9.9.9"], removed: [], updatedAt: 0 },
@@ -193,6 +193,14 @@ t.test("it ignores invalid realtime IP updates", async (t) => {
     t.ok(sidequest.getSettingsForIP("1.2.3.4"), JSON.stringify(data));
     t.same(sidequest.getSettingsForIP("9.9.9.9"), undefined);
   }
+
+  sidequest.onIPsChanged({
+    added: ["9.9.9.9"],
+    removed: ["1.2.3.4"],
+    updatedAt,
+  });
+  t.ok(sidequest.getSettingsForIP("9.9.9.9"));
+  t.same(sidequest.getSettingsForIP("1.2.3.4"), undefined);
 });
 
 t.test("it throttles refreshes triggered by events", async (t) => {

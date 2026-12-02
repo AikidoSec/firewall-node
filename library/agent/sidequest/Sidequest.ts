@@ -137,19 +137,17 @@ export class Sidequest {
       return;
     }
 
-    if (added.some((ip) => removed.includes(ip))) {
+    const removals = new Set(removed);
+    if (added.some((ip) => removals.has(ip))) {
       return;
     }
 
-    const ips = new Set(this.ips);
-    for (const ip of removed) {
-      ips.delete(ip);
+    for (const ip of removals) {
+      this.ips.delete(ip);
     }
     for (const ip of added) {
-      ips.add(ip);
+      this.ips.add(ip);
     }
-
-    this.ips = ips;
     this.updatedAt = data.updatedAt;
   }
 
