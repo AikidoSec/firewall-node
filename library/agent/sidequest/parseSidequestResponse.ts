@@ -42,14 +42,17 @@ function parseDecoy(data: Record<string, unknown>): SidequestDecoy | undefined {
   if (status < 200 || status > 599) {
     return undefined;
   }
-  const hasBodyValue = bodyBase64 !== undefined && bodyBase64 !== null;
-  if (hasBodyValue && typeof bodyBase64 !== "string") {
+
+  if (
+    bodyBase64 !== undefined &&
+    bodyBase64 !== null &&
+    typeof bodyBase64 !== "string"
+  ) {
     return undefined;
   }
 
-  const statusDisallowsBody =
-    status === 204 || status === 205 || status === 304;
-  if (bodyBase64 && statusDisallowsBody) {
+  const hasBody = typeof bodyBase64 === "string" && bodyBase64.length > 0;
+  if (hasBody && (status === 204 || status === 205 || status === 304)) {
     return undefined;
   }
 
@@ -62,7 +65,7 @@ function parseDecoy(data: Record<string, unknown>): SidequestDecoy | undefined {
     kind: "decoy",
     status,
     headers,
-    bodyBase64: bodyBase64 || undefined,
+    bodyBase64: hasBody ? bodyBase64 : undefined,
   };
 }
 
