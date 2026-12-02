@@ -9,8 +9,6 @@ import type {
   SidequestSubmission,
 } from "./SidequestAPI";
 
-const MAX_RESPONSE_SIZE = 2 * 1024 * 1024;
-
 async function request(
   token: Token,
   method: "GET" | "POST",
@@ -36,10 +34,6 @@ async function request(
 
   if (statusCode !== 200) {
     throw new Error(`Invalid Sidequest response status (${statusCode})`);
-  }
-
-  if (body.length > MAX_RESPONSE_SIZE) {
-    throw new Error("Sidequest response too large");
   }
 
   return JSON.parse(body);
