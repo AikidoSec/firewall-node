@@ -44,6 +44,8 @@ export class Sidequest {
       return;
     }
 
+    // The SSE stream sends config-updated on connect, no need to fetch again
+    this.lastEventRefreshAt = performance.now();
     this.refresh().catch(() => {});
 
     this.interval = setInterval(() => {
