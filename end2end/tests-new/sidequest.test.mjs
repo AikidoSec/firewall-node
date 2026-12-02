@@ -78,6 +78,7 @@ async function startApp(t) {
       { path: DECOY_PATH, method: "GET", response: lookupDecoy },
       { path: DECOY_PATH, method: "HEAD", response: lookupDecoy },
       { path: FORM_PATH, method: "POST", response: formResponse },
+      { path: FORM_PATH, method: "PUT", response: formResponse },
       {
         path: FORM_MISS_PATH,
         method: "POST",
@@ -167,30 +168,29 @@ test(
     equal(await response.text(), "");
 
     const beforeSkipped = (await traffic()).lookups.length;
-    for (const [path, options] of [
-      [DECOY_PATH, { method: "PUT" }],
-      [DISABLED_PATH, {}],
-    ]) {
-      response = await send(path, options);
-      equal(response.status, 201);
-      await response.text();
-    }
+    response = await send(DISABLED_PATH);
+    equal(response.status, 201);
+    await response.text();
     equal((await traffic()).lookups.length, beforeSkipped);
 
-    response = await send(FORM_PATH, {
-      method: "POST",
-      headers: {
-        "Content-Type": "Application/X-WWW-Form-Urlencoded; charset=utf-8",
-      },
-      body: "challenge=test-challenge&field=example&extra=ignored",
-    });
-    equal(response.status, 200);
-    equal(await response.text(), "test continuation response");
-    deepEqual((await traffic()).submissions[0], {
-      ipAddress: IP,
-      continuationId: "test-continuation",
-      bodyFields: { field: "example" },
-    });
+    for (const method of ["POST", "PUT"]) {
+      response = await send(FORM_PATH, {
+        method,
+        headers: {
+          "Content-Type": "Application/X-WWW-Form-Urlencoded; charset=utf-8",
+        },
+        body: "challenge=test-challenge&field=example&extra=ignored",
+      });
+      equal(response.status, 200, method);
+      equal(await response.text(), "test continuation response");
+      const { lookups, submissions } = await traffic();
+      equal(lookups.at(-1).method, method);
+      deepEqual(submissions.at(-1), {
+        ipAddress: IP,
+        continuationId: "test-continuation",
+        bodyFields: { field: "example" },
+      });
+    }
 
     for (const [path, headers, body, expectedSubmissions] of [
       ["/normal", FORM, "challenge=test-challenge&field=example", 0],

@@ -19,12 +19,6 @@ const FRAMING_HEADERS = new Set([
   "trailer",
 ]);
 
-type Method = "GET" | "HEAD" | "POST";
-
-function isSupportedMethod(method: string | undefined): method is Method {
-  return method === "GET" || method === "HEAD" || method === "POST";
-}
-
 function getRawPath(url: string | undefined): string | undefined {
   if (!url || !url.startsWith("/")) {
     return undefined;
@@ -160,7 +154,7 @@ export async function trySidequest({
   settings: SidequestSettings;
 }): Promise<boolean> {
   const method = req.method;
-  if (!isSupportedMethod(method)) {
+  if (!method) {
     return false;
   }
 
@@ -195,7 +189,7 @@ export async function trySidequest({
   let decoy: SidequestDecoy | undefined;
   if (lookupResponse.kind === "decoy") {
     decoy = lookupResponse;
-  } else if (method === "POST") {
+  } else if (lookupResponse.kind === "form") {
     decoy = await submitContinuation({
       req,
       sidequest,

@@ -3,7 +3,7 @@ import type { Token } from "../api/Token";
 export type SidequestLookup = {
   ipAddress: string;
   userId?: string;
-  method: "GET" | "HEAD" | "POST";
+  method: string;
   path: string;
 };
 
