@@ -3,7 +3,8 @@ import { extractIPv4FromMapped } from "../../helpers/extractIPv4FromMapped";
 
 export function normalizeIP(ip: string): string | undefined {
   const version = isIP(ip);
-  if (version === 0) {
+  // Node 16's URL parser drops zone ids instead of throwing
+  if (version === 0 || ip.includes("%")) {
     return undefined;
   }
 
