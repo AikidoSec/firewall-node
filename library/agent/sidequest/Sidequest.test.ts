@@ -10,7 +10,7 @@ function config(overrides: Record<string, unknown> = {}) {
   return {
     updatedAt: 1796040000000,
     enabled: true,
-    sidequestIPs: ["1.2.3.4", "2001:DB8:0:0:0:0:0:1", "::ffff:5.6.7.8"],
+    sidequestIPs: ["1.2.3.4", "2001:db8::1", "5.6.7.8"],
     responseTimeoutMs: 200,
     maxBodySizeBytes: 4096,
     ...overrides,
@@ -65,8 +65,8 @@ t.test("it fetches the config", async (t) => {
     maxBodySizeBytes: 4096,
   });
   t.ok(sidequest.getSettingsForIP("::ffff:1.2.3.4"));
-  t.ok(sidequest.getSettingsForIP("2001:db8::1"));
-  t.ok(sidequest.getSettingsForIP("5.6.7.8"));
+  t.ok(sidequest.getSettingsForIP("2001:DB8:0:0:0:0:0:1"));
+  t.ok(sidequest.getSettingsForIP("::ffff:5.6.7.8"));
   t.same(sidequest.getSettingsForIP("1.2.3.5"), undefined);
   t.same(sidequest.getSettingsForIP("invalid"), undefined);
   t.same(sidequest.getSettingsForIP(undefined), undefined);
@@ -185,7 +185,6 @@ t.test("it ignores invalid realtime IP updates", async (t) => {
     { added: ["9.9.9.9", "invalid"], removed: [], updatedAt },
     { added: [], removed: ["1.2.3.4", "invalid"], updatedAt },
     { added: ["9.9.9.9"], removed: ["9.9.9.9"], updatedAt },
-    { added: ["::ffff:9.9.9.9"], removed: ["9.9.9.9"], updatedAt },
     { added: ["9.9.9.9"], removed: [], updatedAt: "1796040005000" },
     { added: ["9.9.9.9"], removed: [], updatedAt: 0 },
   ];

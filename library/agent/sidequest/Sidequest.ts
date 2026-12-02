@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { isPlainObject } from "../../helpers/isPlainObject";
 import type { Token } from "../api/Token";
 import type { Logger } from "../logger/Logger";
@@ -94,7 +95,6 @@ export class Sidequest {
       !isPlainObject(data) ||
       !isPositiveInteger(data.updatedAt) ||
       typeof data.enabled !== "boolean" ||
-      !Array.isArray(data.sidequestIPs) ||
       !isPositiveInteger(data.responseTimeoutMs) ||
       !isPositiveInteger(data.maxBodySizeBytes)
     ) {
@@ -105,20 +105,14 @@ export class Sidequest {
     if (!this.isNewer(data.updatedAt)) {
       return;
     }
-
-    const ips = new Set<string>();
-    for (const ip of data.sidequestIPs) {
-      const normalized = typeof ip === "string" ? normalizeIP(ip) : undefined;
-      if (!normalized) {
-        this.logger.log("Ignoring invalid Sidequest config");
-        return;
-      }
-      ips.add(normalized);
+    if (!isIPList(data.sidequestIPs)) {
+      this.logger.log("Ignoring invalid Sidequest config");
+      return;
     }
 
     this.updatedAt = data.updatedAt;
     this.enabled = data.enabled;
-    this.ips = ips;
+    this.ips = new Set(data.sidequestIPs);
     this.settings = {
       responseTimeoutMs: Math.min(
         data.responseTimeoutMs,
@@ -138,9 +132,12 @@ export class Sidequest {
       return;
     }
 
-    const added = normalizeIPList(data.added);
-    const removed = normalizeIPList(data.removed);
-    if (!added || !removed || added.some((ip) => removed.includes(ip))) {
+    const { added, removed } = data;
+    if (!isIPList(added) || !isIPList(removed)) {
+      return;
+    }
+
+    if (added.some((ip) => removed.includes(ip))) {
       return;
     }
 
@@ -196,21 +193,13 @@ export class Sidequest {
   }
 }
 
-function normalizeIPList(list: unknown): string[] | undefined {
-  if (!Array.isArray(list)) {
-    return undefined;
-  }
-
-  const result: string[] = [];
-  for (const ip of list) {
-    const normalized = typeof ip === "string" ? normalizeIP(ip) : undefined;
-    if (!normalized) {
-      return undefined;
-    }
-    result.push(normalized);
-  }
-
-  return result;
+function isIPList(list: unknown): list is string[] {
+  return (
+    Array.isArray(list) &&
+    list.every(
+      (ip) => typeof ip === "string" && isIP(ip) !== 0 && !ip.includes("%")
+    )
+  );
 }
 
 function isPositiveInteger(value: unknown): value is number {
