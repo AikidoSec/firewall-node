@@ -1,3 +1,5 @@
+import { type AgentOptions, Agent as HTTPAgent, globalAgent } from "http";
+import { Agent as HTTPSAgent } from "https";
 import { createSafeObject } from "../../helpers/createSafeObject";
 import { fetch } from "../../helpers/fetch";
 import type { Token } from "../api/Token";
@@ -9,6 +11,15 @@ import type {
   SidequestSubmission,
 } from "./SidequestAPI";
 
+const agentOptions: AgentOptions = {
+  keepAlive: true,
+  maxSockets: 20,
+  timeout: 5000,
+  proxyEnv: (globalAgent as { options?: AgentOptions }).options?.proxyEnv,
+};
+const httpAgent = new HTTPAgent(agentOptions);
+const httpsAgent = new HTTPSAgent(agentOptions);
+
 async function request(
   token: Token,
   method: "GET" | "POST",
@@ -16,8 +27,11 @@ async function request(
   payload: unknown,
   timeoutInMS: number
 ): Promise<unknown> {
+  const url = new URL(
+    `${getAPIURL().toString()}api/runtime/sidequest/${route}`
+  );
   const { statusCode, body } = await fetch({
-    url: new URL(`${getAPIURL().toString()}api/runtime/sidequest/${route}`),
+    url,
     method,
     headers: createSafeObject(
       getCommonAgentHeaders(),
@@ -26,6 +40,7 @@ async function request(
     ),
     body: payload === undefined ? "" : JSON.stringify(payload),
     timeoutInMS,
+    agent: url.protocol === "https:" ? httpsAgent : httpAgent,
   });
 
   if (statusCode === 204) {
