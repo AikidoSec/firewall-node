@@ -23,7 +23,7 @@ export type SidequestSettings = {
 };
 
 export class Sidequest {
-  private updatedAt: number | undefined = undefined;
+  private lastAppliedUpdateAt = 0;
   private enabled = false;
   private ips = new Set<string>();
   private settings: SidequestSettings = {
@@ -86,8 +86,8 @@ export class Sidequest {
     this.refresh().catch(() => {});
   }
 
-  private isNewer(updatedAt: number): boolean {
-    return this.updatedAt === undefined || updatedAt > this.updatedAt;
+  private isNewerUpdate(updatedAt: number): boolean {
+    return updatedAt > this.lastAppliedUpdateAt;
   }
 
   private applyConfig(data: unknown) {
@@ -102,7 +102,7 @@ export class Sidequest {
       return;
     }
 
-    if (!this.isNewer(data.updatedAt)) {
+    if (!this.isNewerUpdate(data.updatedAt)) {
       return;
     }
     if (!isIPList(data.sidequestIPs)) {
@@ -110,7 +110,7 @@ export class Sidequest {
       return;
     }
 
-    this.updatedAt = data.updatedAt;
+    this.lastAppliedUpdateAt = data.updatedAt;
     this.enabled = data.enabled;
     this.ips = new Set(data.sidequestIPs);
     this.settings = {
@@ -123,12 +123,10 @@ export class Sidequest {
   }
 
   onIPsChanged(data: unknown) {
-    if (
-      !isPlainObject(data) ||
-      !isPositiveInteger(data.updatedAt) ||
-      this.updatedAt === undefined ||
-      !this.isNewer(data.updatedAt)
-    ) {
+    if (!isPlainObject(data) || !isPositiveInteger(data.updatedAt)) {
+      return;
+    }
+    if (this.lastAppliedUpdateAt === 0 || !this.isNewerUpdate(data.updatedAt)) {
       return;
     }
 
@@ -148,7 +146,7 @@ export class Sidequest {
     for (const ip of added) {
       this.ips.add(ip);
     }
-    this.updatedAt = data.updatedAt;
+    this.lastAppliedUpdateAt = data.updatedAt;
   }
 
   getSettingsForIP(ip: string | undefined): SidequestSettings | undefined {
