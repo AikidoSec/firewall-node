@@ -32,7 +32,10 @@ function decoy(body, headers = {}) {
   };
 }
 
-async function startApp(t) {
+async function startApp(
+  t,
+  { responseTimeoutMs = 300, maxInflightRequests = 100 } = {}
+) {
   const created = await fetch(`${testServerUrl}/api/runtime/apps`, {
     method: "POST",
     signal: AbortSignal.timeout(2000),
@@ -70,9 +73,9 @@ async function startApp(t) {
     config: {
       enabled: true,
       sidequestIPs: [IP],
-      responseTimeoutMs: 300,
+      responseTimeoutMs,
       maxBodySizeBytes: 64,
-      maxInflightRequests: 100,
+      maxInflightRequests,
     },
     lookupResponses: [
       { path: DECOY_PATH, method: "GET", response: lookupDecoy },
@@ -194,7 +197,6 @@ test(
 
     for (const [path, headers, body, expectedSubmissions] of [
       ["/normal", FORM, "challenge=test-challenge&field=example", 0],
-      [TIMEOUT_PATH, FORM, "challenge=test-challenge&field=example", 0],
       [FORM_PATH, FORM, "challenge=wrong&field=example", 0],
       [FORM_MISS_PATH, FORM, "challenge=test-challenge&field=example", 1],
       [FORM_PATH, FORM, `challenge=test-challenge&field=${"x".repeat(64)}`, 0],
@@ -231,5 +233,49 @@ test(
     });
     equal(replayedBody, "challenge=test-challenge&field=example");
     equal((await traffic()).submissions.length, previousSubmissions);
+  }
+);
+
+test(
+  "Sidequest skips requests while all request slots are in use",
+  { timeout: 15000 },
+  async (t) => {
+    const { send, traffic } = await startApp(t, {
+      responseTimeoutMs: 1000,
+      maxInflightRequests: 1,
+    });
+    const body = "challenge=test-challenge&field=example";
+
+    async function checkWhileLookupIsPending() {
+      const deadline = performance.now() + 1000;
+      while (
+        !(await traffic()).lookups.some(({ path }) => path === TIMEOUT_PATH)
+      ) {
+        if (performance.now() >= deadline) {
+          throw new Error("Sidequest lookup did not start");
+        }
+        await delay(20);
+      }
+
+      const response = await send(DECOY_PATH);
+      equal(response.status, 201);
+      await response.text();
+      equal(
+        (await traffic()).lookups.some(({ path }) => path === DECOY_PATH),
+        false
+      );
+    }
+
+    const [timedOut] = await Promise.all([
+      send(TIMEOUT_PATH, { method: "POST", headers: FORM, body }),
+      checkWhileLookupIsPending(),
+    ]);
+    equal(timedOut.status, 201);
+    equal(await timedOut.text(), body);
+    equal((await traffic()).submissions.length, 0);
+
+    const response = await send(DECOY_PATH);
+    equal(response.status, 200);
+    equal(await response.text(), "test decoy");
   }
 );
