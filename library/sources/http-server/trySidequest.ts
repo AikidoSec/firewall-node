@@ -6,7 +6,10 @@ import type {
   Sidequest,
   SidequestSettings,
 } from "../../agent/sidequest/Sidequest";
-import type { SidequestDecoy } from "../../agent/sidequest/SidequestAPI";
+import type {
+  SidequestDecoy,
+  SidequestForm,
+} from "../../agent/sidequest/SidequestAPI";
 import { extractSidequestFields } from "./extractSidequestFields";
 import { replaceRequestBody } from "./replaceRequestBody";
 
@@ -41,7 +44,7 @@ function getRawPath(url: string | undefined): string | undefined {
   return end === -1 ? url : url.slice(0, end);
 }
 
-async function readRequestBody(
+async function readFormBodyForSidequest(
   req: IncomingMessage,
   limit: number,
   timeoutInMS: number
@@ -58,7 +61,7 @@ async function readRequestBody(
 
   const chunks: Buffer[] = [];
   let size = 0;
-  const complete = await new Promise<boolean>((resolve) => {
+  const readToEnd = await new Promise<boolean>((resolve) => {
     const timer = setTimeout(onIncomplete, timeoutInMS);
     timer.unref();
 
@@ -101,7 +104,7 @@ async function readRequestBody(
     req.on("error", onIncomplete);
     req.on("close", onIncomplete);
   });
-  if (!complete) {
+  if (!readToEnd) {
     return undefined;
   }
 
@@ -139,6 +142,69 @@ function sendDecoy(
   res.end(body);
 }
 
+async function submitContinuation({
+  req,
+  sidequest,
+  ip,
+  form,
+  maxBodySizeBytes,
+  remainingMs,
+}: {
+  req: IncomingMessage;
+  sidequest: Sidequest;
+  ip: string;
+  form: SidequestForm;
+  maxBodySizeBytes: number;
+  remainingMs: () => number;
+}): Promise<SidequestDecoy | undefined> {
+  if (req.headers["content-encoding"] !== undefined) {
+    return undefined;
+  }
+
+  const contentType = req.headers["content-type"]
+    ?.split(";")[0]
+    .trim()
+    .toLowerCase();
+  if (contentType !== "application/x-www-form-urlencoded") {
+    return undefined;
+  }
+  if (Number(req.headers["content-length"]) > maxBodySizeBytes) {
+    return undefined;
+  }
+
+  const readTimeoutMs = remainingMs();
+  if (readTimeoutMs <= 0) {
+    return undefined;
+  }
+  const body = await readFormBodyForSidequest(
+    req,
+    maxBodySizeBytes,
+    readTimeoutMs
+  );
+  if (!body) {
+    return undefined;
+  }
+
+  const bodyFields = extractSidequestFields({
+    body,
+    challengeHash: form.challengeHash,
+    allowedFields: form.bodyFields,
+  });
+  const submitTimeoutMs = remainingMs();
+  if (!bodyFields || submitTimeoutMs <= 0) {
+    return undefined;
+  }
+
+  const response = await sidequest.submit(
+    { ipAddress: ip, continuationId: form.continuationId, bodyFields },
+    submitTimeoutMs
+  );
+  if (response?.kind === "decoy") {
+    return response;
+  }
+  return undefined;
+}
+
 export async function trySidequest({
   req,
   res,
@@ -161,13 +227,18 @@ export async function trySidequest({
     return false;
   }
 
+  if (res.headersSent) {
+    return false;
+  }
+
   const config = agent.getConfig();
   if (
-    res.headersSent ||
     config.isBypassedRequest(context) ||
-    config.isForceProtectionOffRoute(context) ||
-    SKIPPED_HEADERS.some((name) => req.headers[name] !== undefined)
+    config.isForceProtectionOffRoute(context)
   ) {
+    return false;
+  }
+  if (SKIPPED_HEADERS.some((name) => req.headers[name] !== undefined)) {
     return false;
   }
 
@@ -177,62 +248,31 @@ export async function trySidequest({
   }
 
   const deadline = performance.now() + settings.responseTimeoutMs;
-  const remaining = () => Math.floor(deadline - performance.now());
+  const remainingMs = () => Math.floor(deadline - performance.now());
 
-  let result = await sidequest.lookup(
+  const lookupResponse = await sidequest.lookup(
     { ipAddress: ip, userId: context.user?.id, method, path },
-    remaining()
+    remainingMs()
   );
-
-  if (result?.kind === "form") {
-    if (method !== "POST" || req.headers["content-encoding"] !== undefined) {
-      return false;
-    }
-
-    const contentType = req.headers["content-type"]
-      ?.split(";")[0]
-      .trim()
-      .toLowerCase();
-    const contentLength = Number(req.headers["content-length"]);
-    const timeoutInMS = remaining();
-    if (
-      contentType !== "application/x-www-form-urlencoded" ||
-      contentLength > settings.maxBodySizeBytes ||
-      timeoutInMS <= 0
-    ) {
-      return false;
-    }
-
-    const form = result;
-    const body = await readRequestBody(
-      req,
-      settings.maxBodySizeBytes,
-      timeoutInMS
-    );
-    if (!body) {
-      return false;
-    }
-
-    const fields = extractSidequestFields({
-      body,
-      challengeHash: form.challengeHash,
-      allowedFields: form.bodyFields,
-    });
-    if (!fields || remaining() <= 0) {
-      return false;
-    }
-
-    result = await sidequest.submit(
-      {
-        ipAddress: ip,
-        continuationId: form.continuationId,
-        bodyFields: fields,
-      },
-      remaining()
-    );
+  if (!lookupResponse) {
+    return false;
   }
 
-  if (!result || result.kind !== "decoy" || remaining() <= 0) {
+  let decoy: SidequestDecoy | undefined;
+  if (lookupResponse.kind === "decoy") {
+    decoy = lookupResponse;
+  } else if (method === "POST") {
+    decoy = await submitContinuation({
+      req,
+      sidequest,
+      ip,
+      form: lookupResponse,
+      maxBodySizeBytes: settings.maxBodySizeBytes,
+      remainingMs,
+    });
+  }
+
+  if (!decoy || remainingMs() <= 0) {
     return false;
   }
 
@@ -240,7 +280,7 @@ export async function trySidequest({
     return false;
   }
 
-  sendDecoy(req, res, result);
+  sendDecoy(req, res, decoy);
 
   return true;
 }
