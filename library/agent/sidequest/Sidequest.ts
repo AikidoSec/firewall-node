@@ -162,27 +162,27 @@ export class Sidequest {
     return this.settings;
   }
 
-  lookup(
+  async lookup(
     lookup: SidequestLookup,
     timeoutInMS: number
   ): Promise<SidequestResponse | undefined> {
-    return this.call(() => this.api.lookup(this.token, lookup, timeoutInMS));
+    try {
+      return parseSidequestResponse(
+        await this.api.lookup(this.token, lookup, timeoutInMS)
+      );
+    } catch {
+      return undefined;
+    }
   }
 
-  submit(
+  async submit(
     submission: SidequestSubmission,
     timeoutInMS: number
   ): Promise<SidequestResponse | undefined> {
-    return this.call(() =>
-      this.api.submit(this.token, submission, timeoutInMS)
-    );
-  }
-
-  private async call(
-    fn: () => Promise<unknown>
-  ): Promise<SidequestResponse | undefined> {
     try {
-      return parseSidequestResponse(await fn());
+      return parseSidequestResponse(
+        await this.api.submit(this.token, submission, timeoutInMS)
+      );
     } catch {
       return undefined;
     }
