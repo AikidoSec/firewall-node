@@ -16,6 +16,9 @@ import { FileSystem } from "../sinks/FileSystem";
 import { Path } from "../sinks/Path";
 import { FetchListsAPIForTesting } from "../agent/api/FetchListsAPIForTesting";
 import { channel } from "node:diagnostics_channel";
+import type { AddressInfo } from "net";
+import { Readable } from "stream";
+import { text } from "node:stream/consumers";
 const execAsync = promisify(exec);
 
 // Before require("http")
@@ -393,6 +396,38 @@ t.test("it sets body in context", async (t) => {
       });
     });
   });
+});
+
+t.test("it replays the body through Readable.toWeb()", async (t) => {
+  process.env.NEXT_DEPLOYMENT_ID = "1";
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      // Hono's Node adapter uses Readable.toWeb() when exposing the raw Fetch body.
+      // https://github.com/honojs/node-server/blob/v2.1.11/src/request.ts#L250-L252
+      res.end(await text(Readable.toWeb(req)));
+    } catch {
+      res.statusCode = 500;
+      res.end();
+    }
+  });
+  t.teardown(() => {
+    server.close();
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  const payload = '{ "foo": "bar" }';
+  const response = await fetch({
+    url: new URL(`http://127.0.0.1:${port}`),
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: payload,
+    timeoutInMS: 1000,
+  });
+
+  t.equal(response.statusCode, 200);
+  t.equal(response.body, payload);
 });
 
 function generateJsonPayload(sizeInMb: number) {

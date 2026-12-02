@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "http";
-import { PassThrough } from "stream";
+import { Readable } from "stream";
 import { Agent } from "../../agent/Agent";
 import { getMaxBodySize } from "../../helpers/getMaxBodySize";
 import { replaceRequestBody } from "./replaceRequestBody";
@@ -29,7 +29,9 @@ export async function readBodyStream(
   let bodyFields: { name: string; value: unknown }[] = [];
   let bodySize = 0;
   const maxBodySize = getMaxBodySize();
-  const stream = new PassThrough();
+  // A PassThrough leaves a writable side open, which can make Readable.toWeb() hang.
+  // Next.js fixed the same hang: https://github.com/vercel/next.js/pull/95607
+  const stream = new Readable({ read() {} });
 
   let busboy: Busboy | undefined = undefined;
 
