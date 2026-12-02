@@ -13,16 +13,6 @@ import type {
 import { extractSidequestFields } from "./extractSidequestFields";
 import { replaceRequestBody } from "./replaceRequestBody";
 
-const SKIPPED_HEADERS = [
-  "upgrade",
-  "range",
-  "if-range",
-  "if-match",
-  "if-none-match",
-  "if-modified-since",
-  "if-unmodified-since",
-];
-
 const FRAMING_HEADERS = new Set([
   "content-length",
   "transfer-encoding",
@@ -236,9 +226,6 @@ export async function trySidequest({
     config.isBypassedRequest(context) ||
     config.isForceProtectionOffRoute(context)
   ) {
-    return false;
-  }
-  if (SKIPPED_HEADERS.some((name) => req.headers[name] !== undefined)) {
     return false;
   }
 

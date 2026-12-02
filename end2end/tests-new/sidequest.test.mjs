@@ -168,8 +168,6 @@ test(
     const beforeSkipped = (await traffic()).lookups.length;
     for (const [path, options] of [
       [DECOY_PATH, { method: "PUT" }],
-      [DECOY_PATH, { headers: { Range: "bytes=0-1" } }],
-      [DECOY_PATH, { headers: { "If-None-Match": "test" } }],
       [DISABLED_PATH, {}],
     ]) {
       response = await send(path, options);
