@@ -1,6 +1,7 @@
 import * as t from "tap";
 import { checkContextForPathTraversal } from "./checkContextForPathTraversal";
 import { captureStack } from "../../helpers/captureStack";
+import type { Context } from "../../agent/Context";
 
 const unsafeContext = {
   filename: "../file/test.txt",
@@ -553,3 +554,127 @@ t.test("it skips the check while a stack trace is captured", async () => {
     kind: "path_traversal",
   });
 });
+
+t.test(
+  "it skips extracting user input when the filename cannot match",
+  async () => {
+    const context: Context = {
+      ...unsafeContext.context,
+      cachePathTraversal: undefined,
+      query: { file: "../file" },
+    };
+
+    t.same(
+      checkContextForPathTraversal({
+        filename: "app.js",
+        operation: "operation",
+        context,
+      }),
+      undefined
+    );
+    t.same(context.cachePathTraversal, undefined);
+
+    t.match(
+      checkContextForPathTraversal({
+        filename: "../file/test.txt",
+        operation: "operation",
+        context,
+      }),
+      { kind: "path_traversal", source: "query" }
+    );
+    t.ok(context.cachePathTraversal);
+  }
+);
+
+t.test("it still inspects absolute filenames and URL objects", async () => {
+  t.match(
+    checkContextForPathTraversal({
+      filename: "/etc/passwd",
+      operation: "operation",
+      context: {
+        ...unsafeContext.context,
+        cachePathTraversal: undefined,
+        query: { file: "/etc/passwd" },
+      },
+    }),
+    { kind: "path_traversal", source: "query" }
+  );
+
+  t.match(
+    checkContextForPathTraversal({
+      filename: new URL("file:///../../etc/passwd"),
+      operation: "operation",
+      context: {
+        ...unsafeContext.context,
+        cachePathTraversal: undefined,
+        query: { file: "../../etc/passwd" },
+      },
+    }),
+    { kind: "path_traversal", source: "query" }
+  );
+});
+
+const filenameCases: {
+  filename: string;
+  input: string;
+  checkPathStart?: boolean;
+  detected: boolean;
+}[] = [
+  { filename: "./../test.txt", input: "./../", detected: true },
+  { filename: "/./etc/passwd", input: "/./etc/passwd", detected: true },
+  {
+    filename: "/./././root/test.txt",
+    input: "/./././root",
+    detected: true,
+  },
+  { filename: "/ETC/passwd", input: "/etc/passwd", detected: true },
+  {
+    filename: "/Applications/Zen.app",
+    input: "/Applications/Zen.app",
+    detected: true,
+  },
+  {
+    filename: "/Users/user/test.txt",
+    input: "/Users/user/",
+    detected: true,
+  },
+  {
+    filename: "../file/test.txt",
+    input: "../file",
+    checkPathStart: false,
+    detected: true,
+  },
+  {
+    filename: "/etc/passwd",
+    input: "/etc/passwd",
+    checkPathStart: false,
+    detected: false,
+  },
+  { filename: "/etc/app/test.txt", input: "/etc/", detected: false },
+  { filename: "test.txt", input: "test.txt", detected: false },
+  { filename: "directory/test.txt", input: "directory/", detected: false },
+];
+
+for (const { filename, input, checkPathStart, detected } of filenameCases) {
+  t.test(
+    `${detected ? "it detects" : "it ignores"} ${JSON.stringify(filename)} with input ${JSON.stringify(input)} (checkPathStart: ${checkPathStart ?? true})`,
+    async () => {
+      const result = checkContextForPathTraversal({
+        filename,
+        operation: "operation",
+        context: {
+          ...unsafeContext.context,
+          cachePathTraversal: undefined,
+          query: { file: input },
+        },
+        checkPathStart,
+      });
+
+      if (detected) {
+        t.match(result, { kind: "path_traversal", source: "query" });
+      } else {
+        t.same(result, undefined);
+      }
+    }
+  );
+}
