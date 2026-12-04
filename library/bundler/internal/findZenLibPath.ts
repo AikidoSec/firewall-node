@@ -9,7 +9,7 @@ export function findZenLibPath(): string {
   }
 
   // create a require function relative to current file
-  const requireFunc = createRequire(__dirname);
+  const requireFunc = createRequire(__filename);
   // resolve the library path
   return dirname(requireFunc.resolve("@aikidosec/firewall"));
 }

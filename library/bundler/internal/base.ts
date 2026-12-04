@@ -13,7 +13,7 @@ import { getAgentVersion } from "../../helpers/getAgentVersion";
 export type ZenBundlerPluginUserOptions = {
   /**
    * Whether to copy the required files to the output directory.
-   * In ESM builds, the entire module is copied, while for CJS builds, only the wasm files are copied.
+   * The entire module is copied to the output directory (ESM and CJS).
    * @default true
    */
   copyFiles?: boolean;
@@ -184,7 +184,7 @@ async function copyFiles(processedBundlerOpts: ProcessedBundlerOptions) {
 
   const zenLibDir = findZenLibPath();
 
-  // ESM: Copy the entire module into the output directory
+  // Copy the entire module (ESM and CJS), on every build end
   // noopengrep
   await cp(zenLibDir, join(outDir, "node_modules", "@aikidosec", "firewall"), {
     recursive: true,

@@ -81,7 +81,6 @@ export class Agent {
     private readonly api: ReportingAPI,
     private readonly token: Token | undefined,
     private readonly serverless: string | undefined,
-    // Use the new instrumentation system (CJS & ESM) using registerHook
     private readonly newInstrumentation: boolean = false,
     private readonly fetchListsAPI: FetchListsAPI,
     private readonly sidequestAPI: SidequestAPI = new SidequestAPINodeHTTP()
@@ -598,8 +597,6 @@ export class Agent {
       return;
     }
 
-    // Send startup event and wait for config
-    // Then start heartbeats and polling for config changes
     this.onStart()
       .then(() => {
         this.startHeartbeats();

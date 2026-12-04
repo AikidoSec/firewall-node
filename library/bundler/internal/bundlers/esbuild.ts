@@ -52,17 +52,23 @@ export function zenEsbuildPlugin(
 async function onLoad(
   state: BuildState,
   args: OnLoadArgs
-): Promise<OnLoadResult> {
+): Promise<OnLoadResult | undefined> {
   // noopengrep
   const fileContent = await readFile(args.path, "utf-8");
 
   const result = transform(state, fileContent, args.path);
 
+  if (result.code === fileContent) {
+    // Nothing was instrumented (e.g. user code): let esbuild or other
+    // plugins load the file so we don't pre-empt their onLoad handlers.
+    return undefined;
+  }
+
   return {
     contents: result.code,
-    // Esbuild stops auto-detecting the loader based on file extension
-    // and tries to parse TS files as JS etc. which can lead to errors.
-    loader: getLoaderFromFilePath(args.path),
+    // "default" makes esbuild pick the loader by file extension, which
+    // respects the user's `loader` option (e.g. { ".js": "jsx" }).
+    loader: "default",
   };
 }
 
@@ -134,28 +140,4 @@ export function processEsbuildOptions(
     outputFormat,
     outDir: options.outdir,
   };
-}
-
-function getLoaderFromFilePath(path: string): OnLoadResult["loader"] {
-  const extension = path.split(".").pop();
-
-  switch (extension) {
-    case "js":
-    case "cjs":
-    case "mjs": {
-      return "js";
-    }
-    case "ts":
-    case "mts":
-    case "cts": {
-      return "ts";
-    }
-    case "tsx":
-    case "jsx": {
-      return extension;
-    }
-    default: {
-      return "default";
-    }
-  }
 }

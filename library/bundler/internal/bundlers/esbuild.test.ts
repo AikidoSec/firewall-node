@@ -290,6 +290,59 @@ t.test("a failed build reports the real error", options, async (t) => {
   }
 });
 
+t.test("it respects the user's custom loader option", options, async (t) => {
+  const { build } = await import("esbuild");
+  const dir = t.testdir({
+    "entry.js": `export const el = <div>hello</div>;`,
+  });
+
+  const result = await build({
+    entryPoints: [resolve(dir, "entry.js")],
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    loader: { ".js": "jsx" },
+    jsxFactory: "h",
+    plugins: [zenEsbuildPlugin({ copyFiles: false })],
+    write: false,
+    logLevel: "silent",
+  });
+
+  t.match(result.outputFiles?.[0].text, /h\("div", null, "hello"\)/);
+});
+
+t.test("it does not pre-empt other plugins' onLoad", options, async (t) => {
+  const { build } = await import("esbuild");
+  const dir = t.testdir({
+    "entry.js": `export { value } from "./virtual-content.js";`,
+    "virtual-content.js": `export const value = "from disk";`,
+  });
+
+  const result = await build({
+    entryPoints: [resolve(dir, "entry.js")],
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    plugins: [
+      zenEsbuildPlugin({ copyFiles: false }),
+      {
+        name: "other-plugin",
+        setup(build) {
+          build.onLoad({ filter: /virtual-content\.js$/ }, () => ({
+            contents: `export const value = "from other plugin";`,
+            loader: "js",
+          }));
+        },
+      },
+    ],
+    write: false,
+    logLevel: "silent",
+  });
+
+  t.match(result.outputFiles?.[0].text, /from other plugin/);
+  t.notMatch(result.outputFiles?.[0].text, /from disk/);
+});
+
 t.test("parallel builds do not share state", options, async (t) => {
   const { build } = await import("esbuild");
 
