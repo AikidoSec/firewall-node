@@ -23,7 +23,6 @@ export type SidequestDecoy = {
 export type SidequestForm = {
   kind: "form";
   continuationId: string;
-  challengeHash: string;
   bodyFields: string[];
 };
 

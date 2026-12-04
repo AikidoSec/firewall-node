@@ -16,7 +16,11 @@ type SidequestFixture = {
     method: string;
     response: object | "timeout";
   }[];
-  submitResponses: { continuationId: string; response: object }[];
+  submitResponses: {
+    continuationId: string;
+    expectedBodyFields?: Record<string, string>;
+    response: object;
+  }[];
 };
 
 const fixtures = new WeakMap<
@@ -98,7 +102,17 @@ export function registerSidequest(app: Express) {
       const state = fixtures.get(req.zenApp!);
       state?.submissions.push(req.body);
       const match = state?.fixture.submitResponses.find(
-        ({ continuationId }) => continuationId === req.body.continuationId
+        ({ continuationId, expectedBodyFields = {} }) => {
+          if (continuationId !== req.body.continuationId) {
+            return false;
+          }
+          for (const [name, value] of Object.entries(expectedBodyFields)) {
+            if (req.body.bodyFields?.[name] !== value) {
+              return false;
+            }
+          }
+          return true;
+        }
       );
       if (!match) {
         res.status(204).end();

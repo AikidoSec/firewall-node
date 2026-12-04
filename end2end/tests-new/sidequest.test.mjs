@@ -1,6 +1,5 @@
 import { deepEqual, equal } from "node:assert/strict";
 import { fork } from "node:child_process";
-import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { request } from "node:http";
 import { resolve } from "node:path";
@@ -19,8 +18,7 @@ const TIMEOUT_PATH = "/test-timeout";
 const formResponse = {
   kind: "form",
   continuationId: "test-continuation",
-  challengeHash: createHash("sha256").update("test-challenge").digest("hex"),
-  bodyFields: ["field"],
+  bodyFields: ["field", "challenge"],
 };
 
 function decoy(body, headers = {}) {
@@ -92,6 +90,7 @@ async function startApp(
     submitResponses: [
       {
         continuationId: formResponse.continuationId,
+        expectedBodyFields: { challenge: "test-challenge" },
         response: decoy("test continuation response"),
       },
     ],
@@ -191,13 +190,13 @@ test(
       deepEqual(submissions.at(-1), {
         ipAddress: IP,
         continuationId: "test-continuation",
-        bodyFields: { field: "example" },
+        bodyFields: { field: "example", challenge: "test-challenge" },
       });
     }
 
     for (const [path, headers, body, expectedSubmissions] of [
       ["/normal", FORM, "challenge=test-challenge&field=example", 0],
-      [FORM_PATH, FORM, "challenge=wrong&field=example", 0],
+      [FORM_PATH, FORM, "challenge=wrong&field=example", 1],
       [FORM_MISS_PATH, FORM, "challenge=test-challenge&field=example", 1],
       [FORM_PATH, FORM, `challenge=test-challenge&field=${"x".repeat(64)}`, 0],
       [
