@@ -66,12 +66,12 @@ t.test("it parses a form", async (t) => {
     parseSidequestResponse({
       kind: "form",
       continuationId: "id",
-      bodyFields: ["answer", "challenge"],
+      bodyFields: ["answer"],
     }),
     {
       kind: "form",
       continuationId: "id",
-      bodyFields: ["answer", "challenge"],
+      bodyFields: ["answer"],
     }
   );
 

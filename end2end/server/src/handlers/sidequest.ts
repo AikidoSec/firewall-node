@@ -102,12 +102,17 @@ export function registerSidequest(app: Express) {
       const state = fixtures.get(req.zenApp!);
       state?.submissions.push(req.body);
       const match = state?.fixture.submitResponses.find(
-        ({ continuationId, expectedBodyFields }) =>
-          continuationId === req.body.continuationId &&
-          (!expectedBodyFields ||
-            Object.entries(expectedBodyFields).every(
-              ([name, value]) => req.body.bodyFields?.[name] === value
-            ))
+        ({ continuationId, expectedBodyFields = {} }) => {
+          if (continuationId !== req.body.continuationId) {
+            return false;
+          }
+          for (const [name, value] of Object.entries(expectedBodyFields)) {
+            if (req.body.bodyFields?.[name] !== value) {
+              return false;
+            }
+          }
+          return true;
+        }
       );
       if (!match) {
         res.status(204).end();

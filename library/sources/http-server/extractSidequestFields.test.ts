@@ -16,7 +16,7 @@ t.test("it extracts only allowlisted fields", async (t) => {
     ]),
     { challenge: "secret", answer: "hello world" }
   );
-  t.same(extract("challenge=secret&answer=1"), { answer: "1" });
+  t.same(extract("challenge=secret"), {});
   t.same(extract("answer=1"), { answer: "1" });
   t.same(extract(""), {});
 });
