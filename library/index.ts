@@ -56,7 +56,7 @@ if (!isNewHookSystemUsed()) {
         colorText(
           "red",
           warnBox(
-            "AIKIDO: Your application seems to be using a bundler without using the Zen bundler plugin. Zen will not function as intended. See https://github.com/AikidoSec/firewall-node/blob/main/docs/bundler.md for more information."
+            "Zen is NOT protecting your application. Your app is bundled without the Zen bundler plugin. Setup instructions: https://github.com/AikidoSec/firewall-node/blob/main/docs/bundler.md"
           )
         )
       );
