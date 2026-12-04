@@ -62,33 +62,24 @@ t.test("it rejects invalid decoys", async (t) => {
 });
 
 t.test("it parses a form", async (t) => {
-  const challengeHash = "a".repeat(64);
   t.same(
     parseSidequestResponse({
       kind: "form",
       continuationId: "id",
-      challengeHash,
-      bodyFields: ["answer"],
+      bodyFields: ["answer", "challenge"],
     }),
     {
       kind: "form",
       continuationId: "id",
-      challengeHash,
-      bodyFields: ["answer"],
+      bodyFields: ["answer", "challenge"],
     }
   );
 
   const invalid: unknown[] = [
     { kind: "form" },
-    { kind: "form", continuationId: "", challengeHash, bodyFields: [] },
-    {
-      kind: "form",
-      continuationId: "id",
-      challengeHash: "xyz",
-      bodyFields: [],
-    },
-    { kind: "form", continuationId: "id", challengeHash, bodyFields: "answer" },
-    { kind: "form", continuationId: "id", challengeHash, bodyFields: [1] },
+    { kind: "form", continuationId: "", bodyFields: [] },
+    { kind: "form", continuationId: "id", bodyFields: "answer" },
+    { kind: "form", continuationId: "id", bodyFields: [1] },
   ];
   for (const value of invalid) {
     t.same(parseSidequestResponse(value), undefined, JSON.stringify(value));

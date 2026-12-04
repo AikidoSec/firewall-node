@@ -70,15 +70,9 @@ function parseDecoy(data: Record<string, unknown>): SidequestDecoy | undefined {
 }
 
 function parseForm(data: Record<string, unknown>): SidequestForm | undefined {
-  const { continuationId, challengeHash, bodyFields } = data;
+  const { continuationId, bodyFields } = data;
 
   if (typeof continuationId !== "string" || continuationId.length === 0) {
-    return undefined;
-  }
-  if (
-    typeof challengeHash !== "string" ||
-    !/^[0-9a-f]{64}$/.test(challengeHash)
-  ) {
     return undefined;
   }
   if (
@@ -88,7 +82,7 @@ function parseForm(data: Record<string, unknown>): SidequestForm | undefined {
     return undefined;
   }
 
-  return { kind: "form", continuationId, challengeHash, bodyFields };
+  return { kind: "form", continuationId, bodyFields };
 }
 
 export function parseSidequestResponse(

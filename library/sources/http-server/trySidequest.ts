@@ -118,7 +118,6 @@ async function submitContinuation({
 
   const bodyFields = extractSidequestFields({
     body,
-    challengeHash: form.challengeHash,
     allowedFields: form.bodyFields,
   });
   const submitTimeoutMs = remainingMs();
