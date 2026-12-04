@@ -1,13 +1,19 @@
 import * as t from "tap";
 import { transformCodeInsertSCA } from "./transformCodeInsertSCA";
 
+const originalNewInstrumentation = process.env.AIKIDO_TEST_NEW_INSTRUMENTATION;
+
 t.before(() => {
   // Skip replacing the import path for unit tests from @aikidosec/firewall/instrument/internals to the local path
   process.env.AIKIDO_TEST_NEW_INSTRUMENTATION = "false";
 });
 
 t.after(() => {
-  process.env.AIKIDO_TEST_NEW_INSTRUMENTATION = "true";
+  if (originalNewInstrumentation === undefined) {
+    delete process.env.AIKIDO_TEST_NEW_INSTRUMENTATION;
+  } else {
+    process.env.AIKIDO_TEST_NEW_INSTRUMENTATION = originalNewInstrumentation;
+  }
 });
 
 const isSameCode = (t: any, code1: string, code2: string) => {
