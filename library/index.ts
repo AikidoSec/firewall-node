@@ -56,7 +56,7 @@ if (!isNewHookSystemUsed()) {
         colorText(
           "red",
           warnBox(
-            "Zen is NOT protecting your application. Your app uses a bundler without externalizing Zen and the packages it needs to protect. See https://github.com/AikidoSec/firewall-node/blob/main/docs/bundler.md"
+            "Zen is NOT protecting your application. Your app is bundled without the Zen bundler plugin. Setup instructions: https://github.com/AikidoSec/firewall-node/blob/main/docs/bundler.md"
           )
         )
       );
