@@ -38,8 +38,8 @@ if (major < minimumMajor || requiresNewerMinor) {
 
 async function execAsyncWithPipe(command, options) {
   const child = exec(command, options);
-  child.stdout.pipe(process.stdout);
-  child.stderr.pipe(process.stderr);
+  child.stdout && child.stdout.pipe(process.stdout);
+  child.stderr && child.stderr.pipe(process.stderr);
   return new Promise((resolve, reject) => {
     child.on("close", (code) => {
       if (code === 0) resolve();

@@ -1,11 +1,15 @@
 use oxc_allocator::Allocator;
 use oxc_ast::builder::AstBuilder;
-use oxc_codegen::{Codegen, CodegenOptions, CommentOptions};
 use oxc_parser::Parser;
 
-use super::helpers::{
-    insert_code::insert_package_loaded, insert_import_statement::insert_import_statement_for_sca,
-    select_sourcetype_based_on_enum::select_sourcetype_based_on_enum,
+use super::{
+    helpers::{
+        generate_code::generate_code,
+        insert_code::insert_string_call,
+        insert_import_statement::{INSTRUMENT_PACKAGE_LOADED_METHOD_NAME, insert_import_statement},
+        select_sourcetype_based_on_enum::select_sourcetype_based_on_enum,
+    },
+    instructions::FileInstructions,
 };
 
 pub fn transform_code_str_insert_sca(
@@ -33,37 +37,23 @@ pub fn transform_code_str_insert_sca(
     let ast_builder = AstBuilder::new(&allocator);
 
     // Add import / require statement
-    insert_import_statement_for_sca(
+    insert_import_statement(
         &source_type,
         parser_result.module_record.has_module_syntax,
         &allocator,
         &ast_builder,
         &mut program.body,
+        &FileInstructions::default(),
+        &[INSTRUMENT_PACKAGE_LOADED_METHOD_NAME],
     );
 
-    insert_package_loaded(
+    insert_string_call(
         &allocator,
         &ast_builder,
-        pkg_name,
-        pkg_version,
-        agent_version,
+        INSTRUMENT_PACKAGE_LOADED_METHOD_NAME,
+        &[pkg_name, pkg_version, agent_version],
         &mut program.body,
     );
 
-    // Todo: Update source map?
-    let js = Codegen::new()
-        .with_options(CodegenOptions {
-            comments: CommentOptions {
-                normal: true,
-                jsdoc: true,
-                annotation: true,
-                legal: oxc_codegen::LegalComment::Inline,
-            },
-            minify: false,
-            // Todo add source map using source_map_path
-            ..CodegenOptions::default()
-        })
-        .build(program);
-
-    Ok(js.code)
+    Ok(generate_code(program))
 }
