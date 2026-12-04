@@ -53,8 +53,11 @@ if (!isNewHookSystemUsed()) {
     if (isLibBundled()) {
       // oxlint-disable-next-line no-console
       console.warn(
-        warnBox(
-          "AIKIDO: Your application seems to be using a bundler without using the Zen bundler plugin. Zen will not function as intended. See https://github.com/AikidoSec/firewall-node/blob/main/docs/bundler.md for more information."
+        colorText(
+          "red",
+          warnBox(
+            "AIKIDO: Your application seems to be using a bundler without using the Zen bundler plugin. Zen will not function as intended. See https://github.com/AikidoSec/firewall-node/blob/main/docs/bundler.md for more information."
+          )
         )
       );
     }

@@ -79,7 +79,7 @@ export function processRolldownOutputOptions(
 ): ProcessedBundlerOptions {
   const outputFormat = getModuleFormat(options.format, bundler);
 
-  if (!options?.dir && userOptions?.copyFiles !== false) {
+  if (!options.dir && userOptions?.copyFiles !== false) {
     throw new Error(
       `Aikido: ${bundler} output directory is not specified. Please set the 'output.dir' option in your ${bundler} config.`
     );
