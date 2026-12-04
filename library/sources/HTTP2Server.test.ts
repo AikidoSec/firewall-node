@@ -10,6 +10,7 @@ import { resolve } from "path";
 import { FileSystem } from "../sinks/FileSystem";
 import { createTestAgent } from "../helpers/createTestAgent";
 import { FetchListsAPIForTesting } from "../agent/api/FetchListsAPIForTesting";
+import { channel } from "node:diagnostics_channel";
 
 // Allow self-signed certificates
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
@@ -67,7 +68,7 @@ const mockedFetchListAPI = new FetchListsAPIForTesting({
     },
   ],
   blockedUserAgents: "hackerbot",
-  monitoredUserAgents: "",
+  monitoredUserAgents: "watchedbot",
   monitoredIPAddresses: [],
   userAgentDetails: [],
 });
@@ -932,6 +933,17 @@ t.test("invalid Multipart body results in empty body", async () => {
 });
 
 t.test("it blocks bots", async (t) => {
+  await agent
+    .getConfig()
+    .updateFirewallLists(await mockedFetchListAPI.getLists(new Token("123")));
+  const requestBlocked = channel("aikido.zen.request.blocked");
+  const events: unknown[] = [];
+  const onBlocked = (event: unknown) => events.push(event);
+  requestBlocked.subscribe(onBlocked);
+  t.teardown(() => {
+    requestBlocked.unsubscribe(onBlocked);
+  });
+
   const server = http2.createSecureServer({
     key: readFileSync(resolve(__dirname, "fixtures/key.pem")),
     cert: readFileSync(resolve(__dirname, "fixtures/cert.pem")),
@@ -942,20 +954,35 @@ t.test("it blocks bots", async (t) => {
     stream.end(JSON.stringify(getContext()));
   });
 
+  t.teardown(() => {
+    server.close();
+  });
   await new Promise<void>((resolve) => {
     server.listen(3438, () => {
-      http2Request(new URL("https://localhost:3438"), "GET", {
+      const url = new URL("https://localhost:3438");
+      const request = http2Request(url, "GET", {
         "User-Agent": "hackerbot 1.0",
-      }).then(({ headers, body }) => {
+        "x-forwarded-for": "5.6.7.8",
+      }).then(async ({ headers, body }) => {
         t.same(headers[":status"], 403);
         t.same(
           body,
           "You are not allowed to access this resource because you have been identified as a bot."
         );
 
-        server.close();
-        resolve();
+        const monitored = await http2Request(url, "GET", {
+          "User-Agent": "watchedbot",
+        });
+        t.same(monitored.headers[":status"], 200);
+        t.same(events, [
+          {
+            reason: "bot_list",
+            ip: "5.6.7.8",
+            userAgent: "hackerbot 1.0",
+          },
+        ]);
       });
+      resolve(request);
     });
   });
 });

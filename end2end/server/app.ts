@@ -12,6 +12,7 @@ import { updateIPLists } from "./src/handlers/updateLists.ts";
 import { realtimeConfig } from "./src/handlers/realtimeConfig.ts";
 import { stream, disconnectStreams } from "./src/handlers/stream.ts";
 import { deleteApp } from "./src/handlers/deleteApp.ts";
+import { registerSidequest } from "./src/handlers/sidequest.ts";
 
 const app = express();
 app.set("trust proxy", false);
@@ -34,6 +35,8 @@ app.post("/api/runtime/events", checkToken, captureEvent);
 
 app.get("/api/runtime/firewall/lists", checkToken, lists);
 app.post("/api/runtime/firewall/lists", checkToken, updateIPLists);
+
+registerSidequest(app);
 
 app.post("/api/runtime/apps", createApp);
 app.delete("/api/runtime/apps", checkToken, deleteApp);

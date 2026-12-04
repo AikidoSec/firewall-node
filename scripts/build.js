@@ -23,7 +23,9 @@ async function execAsyncWithPipe(command, options) {
 }
 
 // Zen Internals configuration
-const INTERNALS_VERSION = "v0.1.73";
+const INTERNALS_VERSION = "v0.1.76";
+const INTERNALS_TARBALL_SHA256 =
+  "6002936c134f2b8245b8eb27d36adabda87d16e7e59078cb823e806acc2e567b";
 const INTERNALS_URL = `https://github.com/AikidoSec/zen-internals/releases/download/${INTERNALS_VERSION}`;
 // ---
 
@@ -196,7 +198,10 @@ async function dlZenInternals() {
     `${INTERNALS_URL}/${checksumFile}`,
     join(internalsDir, checksumFile)
   );
-  await verifyFileHash(join(internalsDir, tarballFile));
+  await verifyFileHash(
+    join(internalsDir, tarballFile),
+    INTERNALS_TARBALL_SHA256
+  );
   await extractTar(join(internalsDir, tarballFile), internalsDir);
 
   await rm(join(internalsDir, tarballFile));

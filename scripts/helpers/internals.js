@@ -59,10 +59,10 @@ async function extractTar(path, dest) {
   await extract({ file: path, sync: false, cwd: dest });
 }
 
-async function verifyFileHash(filepath) {
-  const expectedHash = (await readFile(`${filepath}.sha256sum`, "utf8")).split(
-    " "
-  )[0];
+async function verifyFileHash(filepath, pinnedHash) {
+  const expectedHash = (await readFile(`${filepath}.sha256sum`, "utf8"))
+    .trim()
+    .split(/\s+/)[0];
   const input = createReadStream(filepath);
   const hashBuilder = createHash("sha256");
   await pipeline(input, hashBuilder);
@@ -70,9 +70,18 @@ async function verifyFileHash(filepath) {
   const hash = hashBuilder.digest("hex");
 
   if (hash !== expectedHash) {
-    console.log(`Expected: ${expectedHash}`);
-    console.log(`Actual: ${hash}`);
+    console.error(`Hash of downloaded file: ${hash}`);
+    console.error(`Hash in .sha256sum file: ${expectedHash}`);
     throw new Error(`File hash mismatch for ${filepath}`);
+  }
+
+  if (pinnedHash !== undefined && hash !== pinnedHash) {
+    console.error(`Hash of downloaded file: ${hash}`);
+    console.error(`Pinned hash in build.js:  ${pinnedHash}`);
+    console.error(
+      `If you are upgrading, set the pinned hash to ${hash} after verifying the release.`
+    );
+    throw new Error(`Pinned hash mismatch for ${filepath}`);
   }
 }
 

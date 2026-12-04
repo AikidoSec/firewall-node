@@ -23,6 +23,28 @@ t.test("It ignores safely escaped backslash", async () => {
   isNotSqlInjection("SELECT * FROM users WHERE id = 'users\\\\'", "users\\\\");
 });
 
+t.test("It ignores text matching the start of a JOIN clause", async () => {
+  isNotSqlInjection("SELECT * FROM a JOIN b ON a.id = b.id", "JOIN b");
+  isNotSqlInjection(
+    "SELECT * FROM a Join orders ON a.id = orders.id",
+    "Join orders"
+  );
+  isNotSqlInjection(
+    "SELECT * FROM a LEFT JOIN orders ON a.id = orders.id",
+    "Join orders"
+  );
+});
+
+t.test("It ignores text matching an array index or array literal", async () => {
+  isNotSqlInjection("SELECT tags[1] FROM a", "[1]");
+  isNotSqlInjection("SELECT * FROM a WHERE x = ARRAY[1, 2]", "[1, 2]");
+});
+
+t.test("It ignores text matching a numeric comparison", async () => {
+  isNotSqlInjection("SELECT * FROM a WHERE age >= 18", ">= 18");
+  isNotSqlInjection("SELECT * FROM a WHERE age >= 18 AND b = 1", ">= 18");
+});
+
 t.test("it recovers after deeply nested parentheses", async () => {
   const payload = "(".repeat(10_000);
 

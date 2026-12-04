@@ -13,6 +13,7 @@ import { blockIPsAndBots } from "./blockIPsAndBots";
 import { contextFromRequest } from "./contextFromRequest";
 import { readBodyStream } from "./readBodyStream";
 import { shouldDiscoverRoute } from "./shouldDiscoverRoute";
+import { trySidequest } from "./trySidequest";
 
 export function createRequestListener(
   listener: Function,
@@ -62,10 +63,15 @@ export function createRequestListener(
 
 // Use symbol to avoid conflicts with other properties
 const countedRequest = Symbol("__zen_request_counted__");
+const sidequestChecked = Symbol("__zen_sidequest_checked__");
+let inflightSidequestRequests = 0;
 
 function callListenerWithContext(
   listener: Function,
-  req: IncomingMessage & { [countedRequest]?: boolean },
+  req: IncomingMessage & {
+    [countedRequest]?: boolean;
+    [sidequestChecked]?: boolean;
+  },
   res: ServerResponse,
   module: string,
   agent: Agent,
@@ -101,6 +107,44 @@ function callListenerWithContext(
     // For certain frameworks, e.g. next.js, we need to do this here so that it works out of the box
     if (shouldRateLimit && applyRateLimiting(res)) {
       return;
+    }
+
+    if (context && context.remoteAddress && !req[sidequestChecked]) {
+      const sidequest = agent.getSidequest();
+      const ip = context.remoteAddress;
+      const settings = sidequest?.getSettingsForIP(ip);
+
+      if (sidequest && settings) {
+        // Nested request listeners (e.g. socket.io) would look up the request again
+        req[sidequestChecked] = true;
+
+        if (inflightSidequestRequests >= settings.maxInflightRequests) {
+          return listener(req, res);
+        }
+
+        inflightSidequestRequests++;
+        return trySidequest({
+          req,
+          res,
+          agent,
+          context,
+          sidequest,
+          ip,
+          settings,
+        })
+          .finally(() => {
+            inflightSidequestRequests--;
+          })
+          .catch(() => false)
+          .then((handled) => {
+            if (handled) {
+              req[countedRequest] = true;
+              return;
+            }
+
+            return listener(req, res);
+          });
+      }
     }
 
     return listener(req, res);

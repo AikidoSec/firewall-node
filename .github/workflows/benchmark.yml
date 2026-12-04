@@ -78,6 +78,9 @@ jobs:
       - name: Run shell injection Benchmark
         run: cd benchmarks/shell-injection && node benchmark.js
 
+      - name: Run path traversal Benchmark
+        run: cd benchmarks/path-traversal && node benchmark.mjs
+
       - name: Run Hono with Postgres Benchmark
         run: cd benchmarks/hono-pg && node benchmark.js
 

@@ -42,6 +42,9 @@ import { warnIfTsxIsUsed } from "../helpers/warnIfTsxIsUsed";
 import { warnIfReactRouterServeIsUsed } from "../helpers/warnIfReactRouterServeIsUsed";
 import { pollForChanges } from "./realtime/pollForChanges";
 import { isFeatureEnabled } from "../helpers/featureFlags";
+import { Sidequest } from "./sidequest/Sidequest";
+import type { SidequestAPI } from "./sidequest/SidequestAPI";
+import { SidequestAPINodeHTTP } from "./sidequest/SidequestAPINodeHTTP";
 
 type WrappedPackage = { version: string; supported: boolean };
 
@@ -69,6 +72,7 @@ export class Agent {
   private attackWaveDetector = new AttackWaveDetector();
   private pendingEvents = new PendingEvents();
   private idorProtectionConfig: IdorProtectionConfig | undefined = undefined;
+  private sidequest: Sidequest | undefined = undefined;
   public firewallListsUpdate = Promise.resolve();
 
   constructor(
@@ -79,7 +83,8 @@ export class Agent {
     private readonly serverless: string | undefined,
     // Use the new instrumentation system (CJS & ESM) using registerHook
     private readonly newInstrumentation: boolean = false,
-    private readonly fetchListsAPI: FetchListsAPI
+    private readonly fetchListsAPI: FetchListsAPI,
+    private readonly sidequestAPI: SidequestAPI = new SidequestAPINodeHTTP()
   ) {
     if (typeof this.serverless === "string" && this.serverless.length === 0) {
       throw new Error("Serverless cannot be an empty string");
@@ -105,6 +110,10 @@ export class Agent {
 
   getInspectionStatistics() {
     return this.statistics;
+  }
+
+  getSidequest(): Sidequest | undefined {
+    return this.sidequest;
   }
 
   getAIStatistics() {
@@ -479,6 +488,9 @@ export class Agent {
 
     const lastUpdatedAt = this.serviceConfig.getLastUpdatedAt();
 
+    this.sidequest = new Sidequest(this.token, this.logger, this.sidequestAPI);
+    this.sidequest.start();
+
     if (
       isFeatureEnabled("sse") ||
       this.serviceConfig.isRealtimeUpdatesEnabled()
@@ -488,6 +500,7 @@ export class Agent {
         logger: this.logger,
         lastUpdatedAt,
         onConfigUpdate,
+        sidequest: this.sidequest,
       });
     }
 
@@ -821,6 +834,7 @@ export class Agent {
 
   public async shutdown(timeoutInMS = 1000): Promise<void> {
     this.logger.log("Shutting down agent...");
+    this.sidequest?.stop();
     await this.flushStats(timeoutInMS);
   }
 }
