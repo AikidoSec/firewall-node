@@ -230,6 +230,7 @@ function generateHeartbeatEvent(): Event {
       },
     },
     hostnames: [],
+    mcpServers: [],
     routes: [],
     users: [],
     packages: [],
