@@ -1,5 +1,6 @@
 import { SQLDialect } from "./dialects/SQLDialect";
 import { shouldReturnEarly } from "./shouldReturnEarly";
+import { warnIfLargeSqlQuery } from "../warnIfLargeSqlQuery";
 import { isDebugging } from "../../helpers/isDebugging";
 import {
   __wbg_reset_state as resetWasmInstance,
@@ -25,6 +26,8 @@ export function detectSQLInjection(
   if (shouldReturnEarly(query, userInputNormalized)) {
     return SQLInjectionDetectionResult.SAFE;
   }
+
+  warnIfLargeSqlQuery(query);
 
   let code: number;
   try {

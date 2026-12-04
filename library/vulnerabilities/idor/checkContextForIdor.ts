@@ -13,6 +13,7 @@ import {
   wasm_idor_analyze_sql,
 } from "../../internals/zen_internals";
 import { SQLDialect } from "../sql-injection/dialects/SQLDialect";
+import { warnIfLargeSqlQuery } from "../warnIfLargeSqlQuery";
 import type { SqlQueryResult } from "./IdorAnalysisResult";
 import { IdorProtectionConfig } from "../../agent/IdorProtectionConfig";
 
@@ -245,6 +246,8 @@ function getAnalysisResults(
   if (cached) {
     return { results: cached };
   }
+
+  warnIfLargeSqlQuery(sql);
 
   let result: ReturnType<typeof wasm_idor_analyze_sql>;
   try {

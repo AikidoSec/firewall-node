@@ -2,6 +2,7 @@ import * as t from "tap";
 import { checkContextForSqlInjection } from "./checkContextForSqlInjection";
 import { SQLDialectMySQL } from "./dialects/SQLDialectMySQL";
 import { Context } from "../../agent/Context";
+import { wrap } from "../../helpers/wrap";
 
 t.beforeEach(() => {
   delete process.env.AIKIDO_BLOCK_INVALID_SQL;
@@ -79,6 +80,48 @@ t.test("it returns correct path if the payload is an object key", async () => {
       payload,
     }
   );
+});
+
+t.test("warns about large SQL analyzed for SQL injection", async (t) => {
+  const warnings: string[] = [];
+  wrap(console, "warn", (originalWarn) => {
+    t.teardown(() => {
+      Object.defineProperty(console, "warn", { value: originalWarn });
+    });
+
+    return (...args: unknown[]) => {
+      warnings.push(args.join(" "));
+    };
+  });
+
+  const title = "private book title";
+  const sql = `SELECT '${title}'`.padEnd(100_001, " ");
+  const check = (input: string) =>
+    checkContextForSqlInjection({
+      sql,
+      operation: "mysql.query",
+      dialect: new SQLDialectMySQL(),
+      context: {
+        cookies: {},
+        headers: {},
+        remoteAddress: "ip",
+        method: "POST",
+        url: "url",
+        query: {},
+        body: { title: input },
+        source: "express",
+        route: "/",
+        routeParams: {},
+      },
+    });
+
+  t.equal(check("unrelated title"), undefined);
+  t.same(warnings, []);
+
+  t.equal(check(title), undefined);
+  t.equal(warnings.length, 1);
+  t.match(warnings[0], /placeholders instead/);
+  t.notMatch(warnings[0], /private book title/);
 });
 
 // SQL that fails to tokenize: unmatched quote makes the tokenizer fail

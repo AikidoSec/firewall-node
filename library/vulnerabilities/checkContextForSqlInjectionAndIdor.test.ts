@@ -1,6 +1,8 @@
 import * as t from "tap";
 import { runWithContext, type Context } from "../agent/Context";
+import { withoutIdorProtection } from "../agent/context/withoutIdorProtection";
 import { createTestAgent } from "../helpers/createTestAgent";
+import { wrap } from "../helpers/wrap";
 import { checkContextForSqlInjectionAndIdor } from "./checkContextForSqlInjectionAndIdor";
 import { SQLDialectPostgres } from "./sql-injection/dialects/SQLDialectPostgres";
 
@@ -127,4 +129,39 @@ t.test("without a request context", async (t) => {
   t.test("skips the SQL injection check", async (t) => {
     t.same(check(sqlInjection, undefined), undefined);
   });
+});
+
+t.test("warns once about large SQL without logging the query", async (t) => {
+  startAgent(true);
+
+  const warnings: string[] = [];
+  wrap(console, "warn", (originalWarn) => {
+    t.teardown(() => {
+      Object.defineProperty(console, "warn", { value: originalWarn });
+    });
+
+    return (...args: unknown[]) => {
+      warnings.push(args.join(" "));
+    };
+  });
+
+  const insert =
+    "INSERT INTO orders (id, snapshot) VALUES ($1, 'private log entry ";
+  const atThreshold = `${insert.padEnd(99_998, "x")}')`;
+  const sql = `${atThreshold} `;
+  t.equal(check(atThreshold, undefined), undefined);
+  t.equal(
+    withoutIdorProtection(() => check(sql, cleanContext)),
+    undefined
+  );
+  t.same(warnings, []);
+
+  t.equal(check(sql, undefined), undefined);
+  t.equal(warnings.length, 1);
+  t.match(warnings[0], /┌──AIKIDO/);
+  t.match(warnings[0], /placeholders instead/);
+  t.notMatch(warnings[0], /private log entry/);
+
+  t.match(check(`${sql} `, cleanContext), { idorViolation: true });
+  t.equal(warnings.length, 1);
 });
