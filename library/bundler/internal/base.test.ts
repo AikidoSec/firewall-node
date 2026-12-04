@@ -114,6 +114,11 @@ t.test(
 
 t.test(
   "calling onBuildEnd can't find lib if unit test env is false",
+  {
+    // The built-in runner copies the library's package.json next to the tests,
+    // so "@aikidosec/firewall" resolves via self-reference and never throws
+    skip: process.env.AIKIDO_BUILTIN_TEST_RUNNER === "true",
+  },
   async (t) => {
     process.env.AIKIDO_UNIT_TESTS = "0";
     const error = await t.rejects(() =>

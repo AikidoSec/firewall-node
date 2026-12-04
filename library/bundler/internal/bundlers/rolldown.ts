@@ -62,9 +62,9 @@ export function processRolldownInputOptions(
   bundler: "rolldown" | "rollup"
 ): void {
   if (!options.external) {
-    options.external = [/@aikidosec\/firewall.*/];
+    options.external = [/^@aikidosec\/firewall(\/|$)/];
   } else if (Array.isArray(options.external)) {
-    options.external.push(/@aikidosec\/firewall.*/);
+    options.external.push(/^@aikidosec\/firewall(\/|$)/);
   } else {
     throw new Error(
       `Aikido: ${bundler} external option needs to be an array or undefined.`

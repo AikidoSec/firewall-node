@@ -343,5 +343,7 @@ pub fn insert_string_call<'a>(
         builder,
     );
 
-    body.push(Statement::new_expression_statement(SPAN, call_expr, builder));
+    body.push(Statement::new_expression_statement(
+        SPAN, call_expr, builder,
+    ));
 }

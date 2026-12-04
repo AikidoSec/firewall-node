@@ -1,6 +1,9 @@
 import assert from "node:assert";
 import * as runner from "node:test";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 export { assert };
 const currentTest = new AsyncLocalStorage();
@@ -222,4 +225,50 @@ export function notMatch(actual, expected, message) {
   }
 
   assert.fail(message || "Values are deeply equal");
+}
+
+export function resolves(...args) {
+  if (args.length === 0) {
+    throw new TypeError("resolves requires at least one argument");
+  }
+
+  let promise;
+  if (args[0] instanceof Promise) {
+    promise = args[0];
+  } else if (typeof args[0] === "function") {
+    promise = Promise.resolve().then(() => args[0]());
+  } else {
+    throw new TypeError(
+      "First argument to resolves must be a Promise or async function"
+    );
+  }
+
+  currentTest.getStore()?.pending.push(promise);
+  return promise;
+}
+
+function writeFixtures(dir, fixtures) {
+  for (const [name, content] of Object.entries(fixtures)) {
+    const target = join(dir, name);
+    if (typeof content === "string" || content instanceof Uint8Array) {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(target, content);
+    } else if (content && typeof content === "object") {
+      mkdirSync(target, { recursive: true });
+      writeFixtures(target, content);
+    } else {
+      throw new TypeError(`Unsupported testdir fixture for ${name}`);
+    }
+  }
+}
+
+/**
+ * Minimal replacement for tap's t.testdir(): creates a temp directory
+ * (synchronously) with the given files and removes it after the test.
+ */
+export function testdir(fixtures = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "zen-test-"));
+  writeFixtures(dir, fixtures);
+  teardown(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
 }

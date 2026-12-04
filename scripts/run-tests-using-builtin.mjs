@@ -326,6 +326,8 @@ for await (const entry of testFiles) {
             case "notMatch":
             case "pass":
             case "rejects":
+            case "resolves":
+            case "testdir":
             case "same":
               node.callee = {
                 type: "MemberExpression",
@@ -495,6 +497,7 @@ await execAsyncWithPipe(command, {
     AIKIDO_CI: "true",
     NODE_OPTIONS: "--disable-warning=ExperimentalWarning",
     ...process.env,
+    AIKIDO_BUILTIN_TEST_RUNNER: "true",
     AIKIDO_ESM_TEST: cjs ? "false" : "true",
     AIKIDO_TEST_NEW_INSTRUMENTATION: newInstrumentation ? "true" : "false",
   },
