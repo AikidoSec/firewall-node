@@ -1,4 +1,6 @@
 import {
+  type BuildState,
+  createBuildState,
   type ProcessedBundlerOptions,
   type OutputFormat,
   type ZenBundlerPluginUserOptions,
@@ -13,44 +15,37 @@ import type {
   RolldownPlugin,
 } from "rolldown";
 
-// Plugin state
-let externalizedZen = false; // If input options have not been processed, throw error in output options processing
-let processedBundlerOpts: ProcessedBundlerOptions | undefined;
-
 export function zenRolldownPlugin(
   userOptions?: ZenBundlerPluginUserOptions
 ): RolldownPlugin {
+  let state: BuildState = createBuildState();
+  let processedBundlerOpts: ProcessedBundlerOptions | undefined;
+
   return {
     name: "zen-rolldown-plugin",
     buildStart: () => {
+      state = createBuildState();
       onBuildStart();
     },
-    buildEnd: async () => {
-      await onBuildEnd(processedBundlerOpts, userOptions);
-
-      // Reset state for subsequent builds
-      externalizedZen = false;
-      processedBundlerOpts = undefined;
+    buildEnd: async (error) => {
+      if (error) {
+        // The build already failed, don't hide the real error
+        return;
+      }
+      await onBuildEnd(state, processedBundlerOpts, userOptions);
     },
     transform: {
       filter: {
         id: fileMatchRegex,
       },
       handler(code, id) {
-        return transform(code, id);
+        return transform(state, code, id);
       },
     },
     options: (rolldownOptions) => {
       processRolldownInputOptions(rolldownOptions, "rolldown");
-      externalizedZen = true;
     },
     outputOptions: (outputOptions) => {
-      if (!externalizedZen) {
-        throw new Error(
-          "Aikido: Zen library was not externalized in rolldown input options. This is probably a bug in the bundler plugin."
-        );
-      }
-
       processedBundlerOpts = processRolldownOutputOptions(
         outputOptions,
         "rolldown",

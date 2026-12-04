@@ -5,6 +5,8 @@ import type {
   OnLoadResult,
 } from "esbuild";
 import {
+  type BuildState,
+  createBuildState,
   fileMatchRegex,
   onBuildEnd,
   onBuildStart,
@@ -16,34 +18,45 @@ import { findZenLibPath } from "../findZenLibPath";
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 
-let processedBundlerOpts: ProcessedBundlerOptions | undefined;
-
 export function zenEsbuildPlugin(
   userOptions?: ZenBundlerPluginUserOptions
 ): EsbuildPlugin {
   return {
     name: "zen-esbuild-plugin",
     setup(build) {
-      processedBundlerOpts = processEsbuildOptions(
+      let state: BuildState = createBuildState();
+      const processedBundlerOpts = processEsbuildOptions(
         build.initialOptions,
         userOptions
       );
 
-      build.onStart(onBuildStart);
-      build.onEnd(async () => {
-        await onBuildEnd(processedBundlerOpts, userOptions);
+      build.onStart(() => {
+        state = createBuildState();
+        onBuildStart();
+      });
+      build.onEnd(async (result) => {
+        if (result.errors.length > 0) {
+          // The build already failed, don't hide the real error
+          return;
+        }
+        await onBuildEnd(state, processedBundlerOpts, userOptions);
       });
 
-      build.onLoad({ filter: fileMatchRegex, namespace: "file" }, onLoad);
+      build.onLoad({ filter: fileMatchRegex, namespace: "file" }, (args) =>
+        onLoad(state, args)
+      );
     },
   };
 }
 
-async function onLoad(args: OnLoadArgs): Promise<OnLoadResult> {
+async function onLoad(
+  state: BuildState,
+  args: OnLoadArgs
+): Promise<OnLoadResult> {
   // noopengrep
   const fileContent = await readFile(args.path, "utf-8");
 
-  const result = transform(fileContent, args.path);
+  const result = transform(state, fileContent, args.path);
 
   return {
     contents: result.code,

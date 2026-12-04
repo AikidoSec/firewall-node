@@ -224,3 +224,82 @@ t.test("it works with external option as array", options, async (t) => {
   t.match(code, /__instrumentPackageLoaded/);
   t.notMatch(code, /function __instrumentInspectArgs/);
 });
+
+t.test("a failed build reports the real error", options, async (t) => {
+  const { rolldown } = await import("rolldown");
+  const dir = t.testdir({
+    "entry.js": `require("./does-not-exist");`,
+  });
+
+  const error = await t.rejects(async () => {
+    const bundle = await rolldown({
+      platform: "node",
+      input: resolve(dir, "entry.js"),
+      plugins: [zenRolldownPlugin({ copyFiles: false })],
+    });
+    await bundle.generate({ format: "cjs" });
+  });
+
+  t.ok(error instanceof Error);
+  if (error instanceof Error) {
+    // The missing instrument import check must not hide the real error
+    t.notMatch(error.message, /Missing import of/);
+  }
+});
+
+t.test("parallel builds do not share state", options, async (t) => {
+  const { rolldown } = await import("rolldown");
+
+  const run = async (input: string, format: "cjs" | "esm") => {
+    const bundle = await rolldown({
+      platform: "node",
+      input,
+      plugins: [zenRolldownPlugin({ copyFiles: false })],
+    });
+    const result = await bundle.generate({ format });
+    return result.output[0].code;
+  };
+
+  const [cjs, esm] = await Promise.all([
+    run(cjsTestPath, "cjs"),
+    run(esmTestPath, "esm"),
+  ]);
+
+  t.match(cjs, /__instrumentModifyArgs.*"hono.dist/);
+  t.match(esm, /__instrumentInspectArgs\("pg\.lib/);
+});
+
+t.test("it ignores module ids with a query", options, async (t) => {
+  const { rolldown } = await import("rolldown");
+  const dir = t.testdir({
+    "entry.mjs": `import a from "foo/a.js?x.js"; console.log(a);`,
+    node_modules: {
+      foo: {
+        "package.json": JSON.stringify({ name: "foo", version: "1.0.0" }),
+        "a.js": "export default 1;",
+      },
+    },
+  });
+
+  const bundle = await rolldown({
+    platform: "node",
+    input: resolve(dir, "entry.mjs"),
+    plugins: [
+      {
+        // Serves the query id like other bundler plugins do
+        name: "serve-query-ids",
+        load(id) {
+          if (id.includes("?x.js")) {
+            return "export default 1;";
+          }
+        },
+      },
+      zenRolldownPlugin({ copyFiles: false }),
+    ],
+  });
+  const result = await bundle.generate({ format: "esm" });
+  const code = result.output[0].code;
+
+  t.match(code, /console\.log/);
+  t.notMatch(code, /__instrumentPackageLoaded/);
+});

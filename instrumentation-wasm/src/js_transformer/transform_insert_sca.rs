@@ -21,6 +21,10 @@ pub fn transform_code_str_insert_sca(
 ) -> Result<String, String> {
     let allocator = Allocator::default();
 
+    if code.contains(INSTRUMENT_PACKAGE_LOADED_METHOD_NAME) {
+        return Err("Code already contains instrument functions".to_string());
+    }
+
     let source_type = select_sourcetype_based_on_enum(src_type);
 
     let mut parser_result = Parser::new(&allocator, code, source_type).parse();

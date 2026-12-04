@@ -25,9 +25,16 @@ export type ProcessedBundlerOptions = {
   outputFormat: OutputFormat;
 };
 
-let importFound = false;
+export type BuildState = {
+  importFound: boolean;
+  instrumentedForSCA: Set<string>;
+};
+
+export function createBuildState(): BuildState {
+  return { importFound: false, instrumentedForSCA: new Set<string>() };
+}
+
 let initialized = false;
-let instrumentedForSCA = new Set<string>();
 
 const agentVersion = getAgentVersion();
 
@@ -49,18 +56,24 @@ export function onBuildStart() {
   }
 }
 
-export function transform(code: string, id: string) {
+export function transform(state: BuildState, code: string, id: string) {
   // Check whether the instrumentation import is present in the user's code
   // The import is required in CJS builds but forbidden in ESM builds
   if (
-    !importFound &&
+    !state.importFound &&
     !id.includes("node_modules") &&
     // We need to ignore imports of instrument/internals from within the library itself
     // As the lib is not inside the node_modules folder during unit and e2e tests
     (code.includes("@aikidosec/firewall/instrument'") ||
       code.includes('@aikidosec/firewall/instrument"'))
   ) {
-    importFound = true;
+    state.importFound = true;
+  }
+
+  if (id.startsWith("\0") || id.includes("?")) {
+    return {
+      code,
+    };
   }
 
   const moduleInfo = getModuleInfoFromPath(id);
@@ -98,16 +111,24 @@ export function transform(code: string, id: string) {
 
   // We use the base path of the module as unique identifier
   // The same package could be required from different locations with different versions
-  if (!instrumentedForSCA.has(moduleInfo.base)) {
-    instrumentedForSCA.add(moduleInfo.base);
-    modifiedCode = transformCodeInsertSCA(
-      moduleInfo.name,
-      pkgVersion,
-      agentVersion,
-      moduleInfo.path,
-      modifiedCode,
-      "unambiguous"
-    );
+  if (!state.instrumentedForSCA.has(moduleInfo.base)) {
+    state.instrumentedForSCA.add(moduleInfo.base);
+    try {
+      modifiedCode = transformCodeInsertSCA(
+        moduleInfo.name,
+        pkgVersion,
+        agentVersion,
+        moduleInfo.path,
+        modifiedCode,
+        "unambiguous"
+      );
+    } catch (error) {
+      state.instrumentedForSCA.delete(moduleInfo.base);
+      // oxlint-disable-next-line no-console
+      console.warn(
+        `Aikido: Failed to add package information of ${moduleInfo.name}@${pkgVersion} (${moduleInfo.path}) for SCA: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
   }
 
   return {
@@ -116,6 +137,7 @@ export function transform(code: string, id: string) {
 }
 
 export async function onBuildEnd(
+  state: BuildState,
   processedBundlerOpts: ProcessedBundlerOptions | undefined,
   userOptions: ZenBundlerPluginUserOptions | undefined
 ) {
@@ -131,13 +153,13 @@ export async function onBuildEnd(
     );
   }
 
-  if (processedBundlerOpts.outputFormat === "esm" && importFound === true) {
+  if (processedBundlerOpts.outputFormat === "esm" && state.importFound) {
     throw new Error(
       "Aikido: Detected import of '@aikidosec/firewall/instrument' in your code while building an ESM bundle. Please remove this import and preload the library by running Node.js with the --require option instead. See our ESM documentation for more information."
     );
   }
 
-  if (processedBundlerOpts.outputFormat === "cjs" && importFound === false) {
+  if (processedBundlerOpts.outputFormat === "cjs" && !state.importFound) {
     throw new Error(
       "Aikido: Missing import of '@aikidosec/firewall/instrument' in your code while building a CJS bundle. Please add this as the first line of your application's entry point file to ensure proper instrumentation."
     );
@@ -146,8 +168,6 @@ export async function onBuildEnd(
   if (userOptions?.copyFiles !== false) {
     await copyFiles(processedBundlerOpts);
   }
-
-  resetBuildState();
 }
 
 async function copyFiles(processedBundlerOpts: ProcessedBundlerOptions) {
@@ -169,11 +189,4 @@ async function copyFiles(processedBundlerOpts: ProcessedBundlerOptions) {
   await cp(zenLibDir, join(outDir, "node_modules", "@aikidosec", "firewall"), {
     recursive: true,
   });
-}
-
-export function resetBuildState() {
-  // Reset state for subsequent builds
-  importFound = false;
-  initialized = false;
-  instrumentedForSCA = new Set<string>();
 }

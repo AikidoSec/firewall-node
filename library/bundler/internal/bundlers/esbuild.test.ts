@@ -263,3 +263,83 @@ t.test("it throws if inject is invalid", options, async (t) => {
     t.match(error.message, /Aikido: esbuild inject option is not an array/);
   }
 });
+
+t.test("a failed build reports the real error", options, async (t) => {
+  const { build } = await import("esbuild");
+  const dir = t.testdir({
+    "entry.js": `require("./does-not-exist");`,
+  });
+
+  const error = await t.rejects(() =>
+    build({
+      entryPoints: [resolve(dir, "entry.js")],
+      bundle: true,
+      platform: "node",
+      format: "cjs",
+      plugins: [zenEsbuildPlugin({ copyFiles: false })],
+      write: false,
+      logLevel: "silent",
+    })
+  );
+
+  t.ok(error instanceof Error);
+  if (error instanceof Error) {
+    t.match(error.message, /Could not resolve/);
+    // The missing instrument import check must not hide the real error
+    t.notMatch(error.message, /Missing import of/);
+  }
+});
+
+t.test("parallel builds do not share state", options, async (t) => {
+  const { build } = await import("esbuild");
+
+  // The CJS build has the instrument import, the ESM build must not have it
+  const [cjs, esm] = await Promise.all([
+    build({
+      entryPoints: [cjsTestPath],
+      bundle: true,
+      platform: "node",
+      format: "cjs",
+      plugins: [zenEsbuildPlugin({ copyFiles: false })],
+      write: false,
+    }),
+    build({
+      entryPoints: [esmTestPath],
+      bundle: true,
+      platform: "node",
+      format: "esm",
+      plugins: [zenEsbuildPlugin({ copyFiles: false })],
+      write: false,
+    }),
+  ]);
+
+  t.match(
+    cjs.outputFiles?.[0].text,
+    /__instrumentAccessLocalVariables\("sqlite3.lib/
+  );
+  t.match(esm.outputFiles?.[0].text, /__instrumentInspectArgs.*"pg\.lib/);
+});
+
+t.test("rebuilds reset the build state", options, async (t) => {
+  const { context } = await import("esbuild");
+
+  const ctx = await context({
+    entryPoints: [cjsTestPath],
+    bundle: true,
+    platform: "node",
+    format: "cjs",
+    plugins: [zenEsbuildPlugin({ copyFiles: false })],
+    write: false,
+  });
+
+  try {
+    const first = await ctx.rebuild();
+    const second = await ctx.rebuild();
+
+    // SCA call is inserted again, as the state was reset
+    t.match(first.outputFiles?.[0].text, /__instrumentPackageLoaded\("hono"/);
+    t.match(second.outputFiles?.[0].text, /__instrumentPackageLoaded\("hono"/);
+  } finally {
+    await ctx.dispose();
+  }
+});
