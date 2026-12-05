@@ -52,8 +52,7 @@ jobs:
           cp firewall-node/.github/workflows/Dockerfile.qa zen-demo-nodejs/Dockerfile
 
       - name: Run Firewall QA Tests
-        uses: AikidoSec/firewall-tester-action@99764971a08a68e2c9dd9f2315cb02aa7706ba84 # v1.1.3
+        uses: AikidoSec/firewall-tester-action@fd5d3459fa6d19717a810896b1e620da697b047e # v1.1.4
         with:
           dockerfile_path: ./zen-demo-nodejs/Dockerfile
           app_port: 3000
-          skip_tests: test-allowed-ip-for-routes
