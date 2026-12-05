@@ -2,15 +2,10 @@ import type { IncomingMessage, ServerResponse } from "http";
 import { Readable } from "node:stream";
 import type { Agent } from "../../agent/Agent";
 import type { Context } from "../../agent/Context";
-import type {
-  Sidequest,
-  SidequestSettings,
-} from "../../agent/sidequest/Sidequest";
-import type {
-  SidequestDecoy,
-  SidequestForm,
-} from "../../agent/sidequest/SidequestAPI";
-import { extractSidequestFields } from "./extractSidequestFields";
+import type { Sidequest } from "../../agent/sidequest/Sidequest";
+import type { Decoy } from "../../agent/sidequest/SidequestAPI";
+import { Deadline } from "../../agent/sidequest/Deadline";
+import { extractFormFields } from "./extractFormFields";
 import { replaceRequestBody } from "./replaceRequestBody";
 
 const FRAMING_HEADERS = new Set([
@@ -28,10 +23,29 @@ function getRawPath(url: string | undefined): string | undefined {
   return end === -1 ? url : url.slice(0, end);
 }
 
-async function readFormBodyForSidequest(
+let inflightRequests = 0;
+
+export type SidequestResult = { type: "handled" } | { type: "not-handled" };
+
+const handled: SidequestResult = { type: "handled" };
+const notHandled: SidequestResult = { type: "not-handled" };
+
+async function readFormBody(
   req: IncomingMessage,
   limit: number
 ): Promise<Buffer | undefined> {
+  if (req.headers["content-encoding"] !== undefined) {
+    return undefined;
+  }
+
+  const contentType = req.headers["content-type"]
+    ?.split(";")[0]
+    .trim()
+    .toLowerCase();
+  if (contentType !== "application/x-www-form-urlencoded") {
+    return undefined;
+  }
+
   // Browsers send Content-Length for forms, and Node stops the body there
   const length = Number(req.headers["content-length"]);
   if (!Number.isInteger(length) || length > limit) {
@@ -48,6 +62,7 @@ async function readFormBodyForSidequest(
   }
 
   const body = Buffer.concat(chunks);
+  // We consumed the stream, give the app a fresh one in case we don't serve a decoy
   const stream = new Readable({ read() {} });
   stream.push(body);
   stream.push(null);
@@ -58,8 +73,17 @@ async function readFormBodyForSidequest(
 function sendDecoy(
   req: IncomingMessage,
   res: ServerResponse,
-  decoy: SidequestDecoy
-) {
+  decoy: Decoy,
+  deadline: Deadline
+): SidequestResult {
+  if (deadline.hasPassed()) {
+    return notHandled;
+  }
+
+  if (res.headersSent || res.writableEnded) {
+    return notHandled;
+  }
+
   res.statusCode = decoy.status;
   for (const [name, value] of Object.entries(decoy.headers)) {
     if (!FRAMING_HEADERS.has(name.toLowerCase())) {
@@ -74,91 +98,64 @@ function sendDecoy(
 
   if (req.method === "HEAD" || !body) {
     res.end();
-    return;
+    return handled;
   }
 
   res.setHeader("Content-Length", body.length);
   res.end(body);
+  return handled;
 }
 
-async function submitContinuation({
-  req,
-  sidequest,
-  ip,
-  form,
-  maxBodySizeBytes,
-  remainingMs,
-}: {
-  req: IncomingMessage;
-  sidequest: Sidequest;
-  ip: string;
-  form: SidequestForm;
-  maxBodySizeBytes: number;
-  remainingMs: () => number;
-}): Promise<SidequestDecoy | undefined> {
-  if (req.headers["content-encoding"] !== undefined) {
-    return undefined;
-  }
+type EligibleContextForSidequest = Context & { remoteAddress: string };
 
-  const contentType = req.headers["content-type"]
-    ?.split(";")[0]
-    .trim()
-    .toLowerCase();
-  if (contentType !== "application/x-www-form-urlencoded") {
-    return undefined;
-  }
-  if (remainingMs() <= 0) {
-    return undefined;
-  }
-
-  const body = await readFormBodyForSidequest(req, maxBodySizeBytes);
-  if (!body) {
-    return undefined;
-  }
-
-  const bodyFields = extractSidequestFields({
-    body,
-    allowedFields: form.bodyFields,
-  });
-  const submitTimeoutMs = remainingMs();
-  if (!bodyFields || submitTimeoutMs <= 0) {
-    return undefined;
-  }
-
-  const response = await sidequest.submit(
-    { ipAddress: ip, continuationId: form.continuationId, bodyFields },
-    submitTimeoutMs
+export function shouldTrySidequest(
+  sidequest: Sidequest,
+  context: Context
+): context is EligibleContextForSidequest {
+  return (
+    !!context.remoteAddress && sidequest.isSidequestIP(context.remoteAddress)
   );
-  if (response?.kind === "decoy") {
-    return response;
-  }
-  return undefined;
 }
 
-export async function trySidequest({
+type IncomingRequest = {
+  req: IncomingMessage;
+  res: ServerResponse;
+  agent: Agent;
+  context: EligibleContextForSidequest;
+  sidequest: Sidequest;
+};
+
+export function hasInflightCapacity(sidequest: Sidequest): boolean {
+  return inflightRequests < sidequest.getSettings().maxInflightRequests;
+}
+
+export async function trySidequest(
+  request: IncomingRequest
+): Promise<SidequestResult> {
+  inflightRequests++;
+  try {
+    return await serveDecoy(request);
+  } catch {
+    return notHandled;
+  } finally {
+    inflightRequests--;
+  }
+}
+
+async function serveDecoy({
   req,
   res,
   agent,
   context,
   sidequest,
-  ip,
-  settings,
-}: {
-  req: IncomingMessage;
-  res: ServerResponse;
-  agent: Agent;
-  context: Context;
-  sidequest: Sidequest;
-  ip: string;
-  settings: SidequestSettings;
-}): Promise<boolean> {
+}: IncomingRequest): Promise<SidequestResult> {
   const method = req.method;
   if (!method) {
-    return false;
+    return notHandled;
   }
 
   if (res.headersSent) {
-    return false;
+    return notHandled;
   }
 
   const config = agent.getConfig();
@@ -166,48 +163,68 @@ export async function trySidequest({
     config.isBypassedRequest(context) ||
     config.isForceProtectionOffRoute(context)
   ) {
-    return false;
+    return notHandled;
   }
 
   const path = getRawPath(req.url);
   if (!path) {
-    return false;
+    return notHandled;
   }
 
-  const deadline = performance.now() + settings.responseTimeoutMs;
-  const remainingMs = () => Math.floor(deadline - performance.now());
+  const settings = sidequest.getSettings();
+  const deadline = new Deadline(settings.responseTimeoutMs);
 
-  const lookupResponse = await sidequest.lookup(
-    { ipAddress: ip, userId: context.user?.id, method, path },
-    remainingMs()
+  const action = await sidequest.getDecoy(
+    {
+      ipAddress: context.remoteAddress,
+      userId: context.user?.id,
+      method,
+      path,
+    },
+    deadline.remainingMs()
   );
-  if (!lookupResponse) {
-    return false;
+  if (!action) {
+    return notHandled;
   }
 
-  let decoy: SidequestDecoy | undefined;
-  if (lookupResponse.kind === "decoy") {
-    decoy = lookupResponse;
-  } else if (lookupResponse.kind === "form") {
-    decoy = await submitContinuation({
-      req,
-      sidequest,
-      ip,
-      form: lookupResponse,
-      maxBodySizeBytes: settings.maxBodySizeBytes,
-      remainingMs,
+  if (action.kind === "decoy") {
+    return sendDecoy(req, res, action, deadline);
+  }
+
+  if (action.kind === "form") {
+    if (deadline.hasPassed()) {
+      return notHandled;
+    }
+
+    const body = await readFormBody(req, settings.maxBodySizeBytes);
+    if (!body) {
+      return notHandled;
+    }
+
+    const bodyFields = extractFormFields({
+      body,
+      allowedFields: action.bodyFields,
     });
+    if (!bodyFields || deadline.hasPassed()) {
+      return notHandled;
+    }
+
+    const nextAction = await sidequest.submitForm(
+      {
+        ipAddress: context.remoteAddress,
+        continuationId: action.continuationId,
+        bodyFields,
+      },
+      deadline.remainingMs()
+    );
+    if (!nextAction) {
+      return notHandled;
+    }
+
+    if (nextAction.kind === "decoy") {
+      return sendDecoy(req, res, nextAction, deadline);
+    }
   }
 
-  if (!decoy || remainingMs() <= 0) {
-    return false;
-  }
-
-  if (res.headersSent || res.writableEnded) {
-    return false;
-  }
-
-  sendDecoy(req, res, decoy);
-
-  return true;
+  return notHandled;
 }

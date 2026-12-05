@@ -52,40 +52,41 @@ const later = 1796043600000;
 
 t.test("it is not eligible before a config has been fetched", async (t) => {
   const { sidequest } = await setup([config()]);
-  t.same(sidequest.getSettingsForIP("1.2.3.4"), undefined);
+  t.equal(sidequest.isSidequestIP("1.2.3.4"), false);
 });
 
 t.test("it fetches the config", async (t) => {
   const { sidequest, requests } = await setup([config()]);
-  await sidequest.refresh();
+  await sidequest.fetchConfig();
 
   t.equal(requests[0].url, "/api/runtime/sidequest/config");
   t.equal(requests[0].headers.authorization, "123");
-  t.same(sidequest.getSettingsForIP("1.2.3.4"), {
+  t.ok(sidequest.isSidequestIP("1.2.3.4"));
+  t.same(sidequest.getSettings(), {
     responseTimeoutMs: 200,
     maxBodySizeBytes: 4096,
     maxInflightRequests: 100,
   });
-  t.ok(sidequest.getSettingsForIP("::ffff:1.2.3.4"));
-  t.ok(sidequest.getSettingsForIP("2001:DB8:0:0:0:0:0:1"));
-  t.ok(sidequest.getSettingsForIP("::ffff:5.6.7.8"));
-  t.same(sidequest.getSettingsForIP("1.2.3.5"), undefined);
-  t.same(sidequest.getSettingsForIP("invalid"), undefined);
-  t.same(sidequest.getSettingsForIP(undefined), undefined);
+  t.ok(sidequest.isSidequestIP("::ffff:1.2.3.4"));
+  t.ok(sidequest.isSidequestIP("2001:DB8:0:0:0:0:0:1"));
+  t.ok(sidequest.isSidequestIP("::ffff:5.6.7.8"));
+  t.equal(sidequest.isSidequestIP("1.2.3.5"), false);
+  t.equal(sidequest.isSidequestIP("invalid"), false);
 });
 
 t.test("it does nothing if disabled", async (t) => {
   const { sidequest } = await setup([config({ enabled: false })]);
-  await sidequest.refresh();
-  t.same(sidequest.getSettingsForIP("1.2.3.4"), undefined);
+  await sidequest.fetchConfig();
+  t.equal(sidequest.isSidequestIP("1.2.3.4"), false);
 });
 
 t.test("it limits the timeout and body size", async (t) => {
   const { sidequest } = await setup([
     config({ responseTimeoutMs: 60000, maxBodySizeBytes: 100 * 1024 * 1024 }),
   ]);
-  await sidequest.refresh();
-  t.same(sidequest.getSettingsForIP("1.2.3.4"), {
+  await sidequest.fetchConfig();
+  t.ok(sidequest.isSidequestIP("1.2.3.4"));
+  t.same(sidequest.getSettings(), {
     responseTimeoutMs: 1000,
     maxBodySizeBytes: 32 * 1024,
     maxInflightRequests: 100,
@@ -112,8 +113,8 @@ t.test("it ignores invalid configs and keeps the last one", async (t) => {
   ];
   const { sidequest } = await setup(responses);
   for (let i = 0, count = responses.length; i < count; i++) {
-    await sidequest.refresh();
-    t.ok(sidequest.getSettingsForIP("1.2.3.4"), `refresh ${i}`);
+    await sidequest.fetchConfig();
+    t.ok(sidequest.isSidequestIP("1.2.3.4"), `refresh ${i}`);
   }
 });
 
@@ -130,13 +131,13 @@ t.test("it ignores snapshots that are not newer", async (t) => {
       sidequestIPs: ["9.9.9.9"],
     }),
   ]);
-  await sidequest.refresh();
-  await sidequest.refresh();
-  await sidequest.refresh();
-  t.ok(sidequest.getSettingsForIP("1.2.3.4"));
-  await sidequest.refresh();
-  t.same(sidequest.getSettingsForIP("1.2.3.4"), undefined);
-  t.ok(sidequest.getSettingsForIP("9.9.9.9"));
+  await sidequest.fetchConfig();
+  await sidequest.fetchConfig();
+  await sidequest.fetchConfig();
+  t.ok(sidequest.isSidequestIP("1.2.3.4"));
+  await sidequest.fetchConfig();
+  t.equal(sidequest.isSidequestIP("1.2.3.4"), false);
+  t.ok(sidequest.isSidequestIP("9.9.9.9"));
 });
 
 t.test("it applies realtime IP updates", async (t) => {
@@ -147,41 +148,41 @@ t.test("it applies realtime IP updates", async (t) => {
     removed: [],
     updatedAt: 1796040001000,
   });
-  t.same(sidequest.getSettingsForIP("7.7.7.7"), undefined, "no snapshot yet");
+  t.equal(sidequest.isSidequestIP("7.7.7.7"), false, "no snapshot yet");
 
-  await sidequest.refresh();
+  await sidequest.fetchConfig();
 
   sidequest.onIPsChanged({
     added: ["7.7.7.7"],
     removed: [],
     updatedAt: 1796040001000,
   });
-  t.ok(sidequest.getSettingsForIP("7.7.7.7"));
+  t.ok(sidequest.isSidequestIP("7.7.7.7"));
 
   sidequest.onIPsChanged({
     added: ["8.8.8.8"],
     removed: ["7.7.7.7", "1.2.3.4"],
     updatedAt: 1796040002000,
   });
-  t.same(sidequest.getSettingsForIP("7.7.7.7"), undefined);
-  t.same(sidequest.getSettingsForIP("1.2.3.4"), undefined);
-  t.ok(sidequest.getSettingsForIP("8.8.8.8"));
+  t.equal(sidequest.isSidequestIP("7.7.7.7"), false);
+  t.equal(sidequest.isSidequestIP("1.2.3.4"), false);
+  t.ok(sidequest.isSidequestIP("8.8.8.8"));
 
   sidequest.onIPsChanged({
     added: ["1.2.3.4"],
     removed: [],
     updatedAt: 1796040002000,
   });
-  t.same(sidequest.getSettingsForIP("1.2.3.4"), undefined, "not newer");
+  t.equal(sidequest.isSidequestIP("1.2.3.4"), false, "not newer");
 
-  await sidequest.refresh();
-  t.same(sidequest.getSettingsForIP("1.2.3.4"), undefined, "stale snapshot");
-  t.ok(sidequest.getSettingsForIP("8.8.8.8"));
+  await sidequest.fetchConfig();
+  t.equal(sidequest.isSidequestIP("1.2.3.4"), false, "stale snapshot");
+  t.ok(sidequest.isSidequestIP("8.8.8.8"));
 });
 
 t.test("it ignores invalid realtime IP updates", async (t) => {
   const { sidequest } = await setup([config()]);
-  await sidequest.refresh();
+  await sidequest.fetchConfig();
 
   const updatedAt = 1796040005000;
   const invalid: unknown[] = [
@@ -197,8 +198,8 @@ t.test("it ignores invalid realtime IP updates", async (t) => {
   ];
   for (const data of invalid) {
     sidequest.onIPsChanged(data);
-    t.ok(sidequest.getSettingsForIP("1.2.3.4"), JSON.stringify(data));
-    t.same(sidequest.getSettingsForIP("9.9.9.9"), undefined);
+    t.ok(sidequest.isSidequestIP("1.2.3.4"), JSON.stringify(data));
+    t.equal(sidequest.isSidequestIP("9.9.9.9"), false);
   }
 
   sidequest.onIPsChanged({
@@ -206,8 +207,8 @@ t.test("it ignores invalid realtime IP updates", async (t) => {
     removed: ["1.2.3.4"],
     updatedAt,
   });
-  t.ok(sidequest.getSettingsForIP("9.9.9.9"));
-  t.same(sidequest.getSettingsForIP("1.2.3.4"), undefined);
+  t.ok(sidequest.isSidequestIP("9.9.9.9"));
+  t.equal(sidequest.isSidequestIP("1.2.3.4"), false);
 });
 
 t.test("it throttles refreshes triggered by events", async (t) => {
@@ -215,14 +216,14 @@ t.test("it throttles refreshes triggered by events", async (t) => {
   sidequest.onConfigUpdatedEvent();
   sidequest.onConfigUpdatedEvent();
   sidequest.onConfigUpdatedEvent();
-  await sidequest.refresh();
+  await sidequest.fetchConfig();
   await setTimeout(100);
   t.equal(requests.length, 2);
 });
 
 t.test("it stops", async (t) => {
   const { sidequest } = await setup([config()]);
-  await sidequest.refresh();
+  await sidequest.fetchConfig();
   sidequest.stop();
-  t.same(sidequest.getSettingsForIP("1.2.3.4"), undefined);
+  t.equal(sidequest.isSidequestIP("1.2.3.4"), false);
 });

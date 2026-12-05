@@ -1,8 +1,8 @@
 import * as t from "tap";
-import { extractSidequestFields } from "./extractSidequestFields";
+import { extractFormFields } from "./extractFormFields";
 
 function extract(body: string, allowedFields = ["answer"]) {
-  return extractSidequestFields({
+  return extractFormFields({
     body: Buffer.from(body),
     allowedFields,
   });

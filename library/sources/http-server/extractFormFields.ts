@@ -15,7 +15,7 @@ function parseURLEncodedFields(
   return fields;
 }
 
-export function extractSidequestFields({
+export function extractFormFields({
   body,
   allowedFields,
 }: {
