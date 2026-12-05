@@ -13,7 +13,11 @@ import { blockIPsAndBots } from "./blockIPsAndBots";
 import { contextFromRequest } from "./contextFromRequest";
 import { readBodyStream } from "./readBodyStream";
 import { shouldDiscoverRoute } from "./shouldDiscoverRoute";
-import { trySidequest } from "./trySidequest";
+import {
+  hasInflightCapacity,
+  shouldTrySidequest,
+  trySidequest,
+} from "./trySidequest";
 
 export function createRequestListener(
   listener: Function,
@@ -63,14 +67,13 @@ export function createRequestListener(
 
 // Use symbol to avoid conflicts with other properties
 const countedRequest = Symbol("__zen_request_counted__");
-const sidequestChecked = Symbol("__zen_sidequest_checked__");
-let inflightSidequestRequests = 0;
+const triedSidequest = Symbol("__zen_tried_sidequest__");
 
 function callListenerWithContext(
   listener: Function,
   req: IncomingMessage & {
     [countedRequest]?: boolean;
-    [sidequestChecked]?: boolean;
+    [triedSidequest]?: boolean;
   },
   res: ServerResponse,
   module: string,
@@ -109,45 +112,41 @@ function callListenerWithContext(
       return;
     }
 
-    if (context && context.remoteAddress && !req[sidequestChecked]) {
-      const sidequest = agent.getSidequest();
-      const ip = context.remoteAddress;
-      const settings = sidequest?.getSettingsForIP(ip);
-
-      if (sidequest && settings) {
-        // Nested request listeners (e.g. socket.io) would look up the request again
-        req[sidequestChecked] = true;
-
-        if (inflightSidequestRequests >= settings.maxInflightRequests) {
-          return listener(req, res);
-        }
-
-        inflightSidequestRequests++;
-        return trySidequest({
-          req,
-          res,
-          agent,
-          context,
-          sidequest,
-          ip,
-          settings,
-        })
-          .finally(() => {
-            inflightSidequestRequests--;
-          })
-          .catch(() => false)
-          .then((handled) => {
-            if (handled) {
-              req[countedRequest] = true;
-              return;
-            }
-
-            return listener(req, res);
-          });
-      }
+    const sidequest = agent.getSidequest();
+    if (!sidequest) {
+      return listener(req, res);
     }
 
-    return listener(req, res);
+    if (
+      !context ||
+      req[triedSidequest] ||
+      !shouldTrySidequest(sidequest, context)
+    ) {
+      return listener(req, res);
+    }
+
+    // Nested request listeners (e.g. socket.io) would try Sidequest again
+    req[triedSidequest] = true;
+
+    if (!hasInflightCapacity(sidequest)) {
+      return listener(req, res);
+    }
+
+    return trySidequest({
+      req,
+      res,
+      agent,
+      context,
+      sidequest,
+    }).then((result) => {
+      if (result.type === "handled") {
+        // Decoys aren't app traffic, keep them out of stats and attack wave detection
+        req[countedRequest] = true;
+        return;
+      }
+
+      return listener(req, res);
+    });
   });
 }
 

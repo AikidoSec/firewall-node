@@ -1,43 +1,45 @@
 import type { Token } from "../api/Token";
 
-export type SidequestLookup = {
+export type DecoyRequest = {
   ipAddress: string;
   userId?: string;
   method: string;
   path: string;
 };
 
-export type SidequestSubmission = {
+export type FormSubmission = {
   ipAddress: string;
   continuationId: string;
   bodyFields: Record<string, string>;
 };
 
-export type SidequestDecoy = {
+export type Decoy = {
   kind: "decoy";
   status: number;
   headers: Record<string, string>;
   bodyBase64?: string;
 };
 
-export type SidequestForm = {
+// The request posts a form from an earlier decoy
+// Send these body fields to the backend to get the decoy that comes next
+export type FormFieldsRequest = {
   kind: "form";
   continuationId: string;
   bodyFields: string[];
 };
 
-export type SidequestResponse = SidequestDecoy | SidequestForm;
+export type SidequestAction = Decoy | FormFieldsRequest;
 
 export interface SidequestAPI {
   getConfig(token: Token, timeoutInMS: number): Promise<unknown>;
-  lookup(
+  getDecoy(
     token: Token,
-    lookup: SidequestLookup,
+    request: DecoyRequest,
     timeoutInMS: number
   ): Promise<unknown>;
-  submit(
+  submitForm(
     token: Token,
-    submission: SidequestSubmission,
+    submission: FormSubmission,
     timeoutInMS: number
   ): Promise<unknown>;
 }

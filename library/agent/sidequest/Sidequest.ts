@@ -5,10 +5,10 @@ import type { Logger } from "../logger/Logger";
 import { normalizeIP } from "./normalizeIP";
 import { parseSidequestResponse } from "./parseSidequestResponse";
 import type {
+  SidequestAction,
+  DecoyRequest,
+  FormSubmission,
   SidequestAPI,
-  SidequestLookup,
-  SidequestResponse,
-  SidequestSubmission,
 } from "./SidequestAPI";
 
 const POLL_INTERVAL_MS = 60 * 1000;
@@ -48,10 +48,10 @@ export class Sidequest {
 
     // The SSE stream sends config-updated on connect, no need to fetch again
     this.lastEventRefreshAt = performance.now();
-    this.refresh().catch(() => {});
+    this.fetchConfig().catch(() => {});
 
     this.interval = setInterval(() => {
-      this.refresh().catch(() => {});
+      this.fetchConfig().catch(() => {});
     }, POLL_INTERVAL_MS);
     this.interval.unref();
   }
@@ -66,7 +66,7 @@ export class Sidequest {
     this.ips = new Set();
   }
 
-  async refresh(): Promise<void> {
+  async fetchConfig(): Promise<void> {
     try {
       const data = await this.api.getConfig(this.token, CONFIG_TIMEOUT_MS);
       if (data === undefined) {
@@ -87,7 +87,7 @@ export class Sidequest {
     }
     this.lastEventRefreshAt = now;
 
-    this.refresh().catch(() => {});
+    this.fetchConfig().catch(() => {});
   }
 
   private isNewerUpdate(updatedAt: number): boolean {
@@ -155,39 +155,39 @@ export class Sidequest {
     this.lastAppliedUpdateAt = data.updatedAt;
   }
 
-  getSettingsForIP(ip: string | undefined): SidequestSettings | undefined {
-    if (!this.enabled || this.ips.size === 0 || !ip) {
-      return undefined;
+  isSidequestIP(ip: string): boolean {
+    if (!this.enabled || this.ips.size === 0) {
+      return false;
     }
 
     const normalized = normalizeIP(ip);
-    if (!normalized || !this.ips.has(normalized)) {
-      return undefined;
-    }
+    return normalized !== undefined && this.ips.has(normalized);
+  }
 
+  getSettings(): SidequestSettings {
     return this.settings;
   }
 
-  async lookup(
-    lookup: SidequestLookup,
+  async getDecoy(
+    request: DecoyRequest,
     timeoutInMS: number
-  ): Promise<SidequestResponse | undefined> {
+  ): Promise<SidequestAction | undefined> {
     try {
       return parseSidequestResponse(
-        await this.api.lookup(this.token, lookup, timeoutInMS)
+        await this.api.getDecoy(this.token, request, timeoutInMS)
       );
     } catch {
       return undefined;
     }
   }
 
-  async submit(
-    submission: SidequestSubmission,
+  async submitForm(
+    submission: FormSubmission,
     timeoutInMS: number
-  ): Promise<SidequestResponse | undefined> {
+  ): Promise<SidequestAction | undefined> {
     try {
       return parseSidequestResponse(
-        await this.api.submit(this.token, submission, timeoutInMS)
+        await this.api.submitForm(this.token, submission, timeoutInMS)
       );
     } catch {
       return undefined;
