@@ -1,11 +1,7 @@
 import { validateHeaderName, validateHeaderValue } from "node:http";
 import { createSafeObject } from "../../helpers/createSafeObject";
 import { isPlainObject } from "../../helpers/isPlainObject";
-import type {
-  SidequestDecoy,
-  SidequestForm,
-  SidequestResponse,
-} from "./SidequestAPI";
+import type { Decoy, FormFieldsRequest, SidequestAction } from "./SidequestAPI";
 
 function parseHeaders(headers: unknown): Record<string, string> | undefined {
   const safeHeaders: Record<string, string> = createSafeObject({});
@@ -33,7 +29,7 @@ function parseHeaders(headers: unknown): Record<string, string> | undefined {
   return safeHeaders;
 }
 
-function parseDecoy(data: Record<string, unknown>): SidequestDecoy | undefined {
+function parseDecoy(data: Record<string, unknown>): Decoy | undefined {
   const { status, bodyBase64 } = data;
 
   if (typeof status !== "number" || !Number.isInteger(status)) {
@@ -69,7 +65,9 @@ function parseDecoy(data: Record<string, unknown>): SidequestDecoy | undefined {
   };
 }
 
-function parseForm(data: Record<string, unknown>): SidequestForm | undefined {
+function parseForm(
+  data: Record<string, unknown>
+): FormFieldsRequest | undefined {
   const { continuationId, bodyFields } = data;
 
   if (typeof continuationId !== "string" || continuationId.length === 0) {
@@ -87,7 +85,7 @@ function parseForm(data: Record<string, unknown>): SidequestForm | undefined {
 
 export function parseSidequestResponse(
   data: unknown
-): SidequestResponse | undefined {
+): SidequestAction | undefined {
   if (!isPlainObject(data)) {
     return undefined;
   }

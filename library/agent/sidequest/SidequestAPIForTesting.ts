@@ -7,11 +7,11 @@ export class SidequestAPIForTesting implements SidequestAPI {
     return Promise.resolve(this.config);
   }
 
-  lookup(): Promise<unknown> {
+  getDecoy(): Promise<unknown> {
     return Promise.resolve(undefined);
   }
 
-  submit(): Promise<unknown> {
+  submitForm(): Promise<unknown> {
     return Promise.resolve(undefined);
   }
 }
