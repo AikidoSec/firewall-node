@@ -49,6 +49,7 @@ export class ServiceConfig {
   private domains = new Map<string, Domain["mode"]>();
 
   private excludedUserIdsFromRateLimiting = new Set<string>();
+  private groupIPv6ByPrefixLength = 64;
 
   private enabledFeatures = new Set<string>();
 
@@ -364,6 +365,20 @@ export class ServiceConfig {
 
     // Only block outgoing requests if the mode is "block"
     return mode === "block";
+  }
+
+  setGroupIPv6ByPrefixLength(prefixLength: number) {
+    if (
+      Number.isInteger(prefixLength) &&
+      prefixLength >= 1 &&
+      prefixLength <= 128
+    ) {
+      this.groupIPv6ByPrefixLength = prefixLength;
+    }
+  }
+
+  getGroupIPv6ByPrefixLength(): number {
+    return this.groupIPv6ByPrefixLength;
   }
 
   updateUsersExcludedFromRateLimiting(userIds: string[]) {

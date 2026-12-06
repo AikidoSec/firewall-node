@@ -28,6 +28,7 @@ t.test("it ignores config updates that arrive too fast", async (t) => {
     heartbeatIntervalInMS: 600000,
     blockedUserIds: [],
     excludedUserIdsFromRateLimiting: [],
+    groupIPv6ByPrefixLength: 64,
     allowedIPAddresses: [],
   };
   const server = createServer((req, res) => {

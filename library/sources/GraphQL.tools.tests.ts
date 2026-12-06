@@ -32,6 +32,7 @@ export function createGraphQLToolTests(pkgName: string) {
         heartbeatIntervalInMS: 10 * 60 * 1000,
         blockedUserIds: [],
         excludedUserIdsFromRateLimiting: [],
+        groupIPv6ByPrefixLength: 64,
       }),
       token: new Token("123"),
       wrappers: [new GraphQL()],
