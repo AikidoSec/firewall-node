@@ -7,8 +7,8 @@ import { getAPIURL } from "../getAPIURL";
 import { getCommonAgentHeaders } from "../getCommonAgentHeaders";
 import type {
   SidequestAPI,
-  SidequestLookup,
-  SidequestSubmission,
+  DecoyRequest,
+  FormSubmission,
 } from "./SidequestAPI";
 
 const agentOptions: AgentOptions = {
@@ -58,17 +58,17 @@ export class SidequestAPINodeHTTP implements SidequestAPI {
     return request(token, "GET", "config", undefined, timeoutInMS);
   }
 
-  lookup(
+  getDecoy(
     token: Token,
-    lookup: SidequestLookup,
+    decoyRequest: DecoyRequest,
     timeoutInMS: number
   ): Promise<unknown> {
-    return request(token, "POST", "response", lookup, timeoutInMS);
+    return request(token, "POST", "response", decoyRequest, timeoutInMS);
   }
 
-  submit(
+  submitForm(
     token: Token,
-    submission: SidequestSubmission,
+    submission: FormSubmission,
     timeoutInMS: number
   ): Promise<unknown> {
     return request(token, "POST", "submit", submission, timeoutInMS);
