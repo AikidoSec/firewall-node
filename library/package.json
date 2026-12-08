@@ -120,6 +120,8 @@
     "graphql-v17": "npm:graphql@^17.0.1",
     "h3": "^1.15.11",
     "hono": "^4.13.0",
+    "hono-v4": "npm:hono@^4.0.0",
+    "hono-v5": "npm:hono@^5.0.0",
     "import-in-the-middle": "^3.5.2",
     "koa-router": "^13.0.1",
     "koa-v2": "npm:koa@^2.16.1",

@@ -51,7 +51,7 @@ Zen for Node.js 16+ is compatible with:
 ### Web frameworks
 
 - ✅ [Express](docs/express.md) 4.x, 5.x
-- ✅ [Hono](docs/hono.md) 4.x
+- ✅ [Hono](docs/hono.md) 5.x and 4.x
 - ✅ [hapi](docs/hapi.md) 21.x
 - ✅ [micro](docs/micro.md) 10.x
 - ✅ [Next.js](docs/next.md) 12.x, 13.x, 14.x and v16.x
