@@ -51,10 +51,10 @@ function parseJSONFields(
       fields[name] = value;
     } else if (typeof value === "number") {
       // Omit non-finite numbers and integers outside the safe integer range
-      if (
-        Number.isFinite(value) &&
-        (!Number.isInteger(value) || Number.isSafeInteger(value))
-      ) {
+      const isFiniteValue = Number.isFinite(value);
+      const isSafeInteger =
+        !Number.isInteger(value) || Number.isSafeInteger(value);
+      if (isFiniteValue && isSafeInteger) {
         fields[name] = value;
       }
     }
