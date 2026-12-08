@@ -15,7 +15,6 @@ const POLL_INTERVAL_MS = 60 * 1000;
 const CONFIG_TIMEOUT_MS = 3000;
 const EVENT_REFRESH_THROTTLE_MS = 9 * 1000;
 const MAX_RESPONSE_TIMEOUT_MS = 1000;
-const MAX_BODY_SIZE_BYTES = 32 * 1024;
 
 export type SidequestSettings = {
   responseTimeoutMs: number;
@@ -123,7 +122,7 @@ export class Sidequest {
         data.responseTimeoutMs,
         MAX_RESPONSE_TIMEOUT_MS
       ),
-      maxBodySizeBytes: Math.min(data.maxBodySizeBytes, MAX_BODY_SIZE_BYTES),
+      maxBodySizeBytes: data.maxBodySizeBytes,
       maxInflightRequests: data.maxInflightRequests,
     };
   }

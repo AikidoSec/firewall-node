@@ -80,7 +80,7 @@ t.test("it does nothing if disabled", async (t) => {
   t.equal(sidequest.isSidequestIP("1.2.3.4"), false);
 });
 
-t.test("it limits the timeout and body size", async (t) => {
+t.test("it limits the timeout but trusts the body size", async (t) => {
   const { sidequest } = await setup([
     config({ responseTimeoutMs: 60000, maxBodySizeBytes: 100 * 1024 * 1024 }),
   ]);
@@ -88,7 +88,7 @@ t.test("it limits the timeout and body size", async (t) => {
   t.ok(sidequest.isSidequestIP("1.2.3.4"));
   t.same(sidequest.getSettings(), {
     responseTimeoutMs: 1000,
-    maxBodySizeBytes: 32 * 1024,
+    maxBodySizeBytes: 100 * 1024 * 1024,
     maxInflightRequests: 100,
   });
 });

@@ -10,7 +10,7 @@ export type DecoyRequest = {
 export type FormSubmission = {
   ipAddress: string;
   continuationId: string;
-  bodyFields: Record<string, string>;
+  bodyFields: Record<string, string | boolean | number>;
 };
 
 export type Decoy = {

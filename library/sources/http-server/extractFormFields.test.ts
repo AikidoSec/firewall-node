@@ -56,10 +56,44 @@ t.test("it extracts allowlisted string fields from JSON", async (t) => {
     { challenge: "secret", answer: "hi" }
   );
   t.same(extractJSON("{}"), {});
-  t.same(extractJSON('{"answer":1,"other":{"answer":"x"}}'), {});
+  t.same(extractJSON('{"answer":null,"other":{"answer":"x"}}'), {});
+  t.same(extractJSON('{"answer":{"a":1}}'), {});
+  t.same(extractJSON('{"answer":["x"]}'), {});
   t.same(extractJSON('{"nested":{"a":"}\\"{"},"answer":"ok"}'), {
     answer: "ok",
   });
+});
+
+t.test(
+  "it extracts booleans and numbers from JSON without coercion",
+  async (t) => {
+    t.same(
+      extractJSON('{"a":true,"b":false,"c":1,"d":-1.5,"e":"1","f":0}', [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+      ]),
+      { a: true, b: false, c: 1, d: -1.5, e: "1", f: 0 }
+    );
+  }
+);
+
+t.test("it omits unsafe or non-finite JSON numbers", async (t) => {
+  t.same(
+    extractJSON(
+      '{"a":9007199254740991,"b":-9007199254740991,"c":9007199254740992,"d":1e999,"e":-1e999,"f":1e300}',
+      ["a", "b", "c", "d", "e", "f"]
+    ),
+    { a: 9007199254740991, b: -9007199254740991 }
+  );
+});
+
+t.test("it keeps URL-encoded values as strings", async (t) => {
+  t.same(extract("answer=true"), { answer: "true" });
+  t.same(extract("answer=1"), { answer: "1" });
 });
 
 t.test("it rejects invalid JSON bodies", async (t) => {
