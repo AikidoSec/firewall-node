@@ -19,10 +19,12 @@ function parseURLEncodedFields(
 // Max length of a single field value sent to the backend (JSON only)
 export const MAX_JSON_STRING_LENGTH = 1024;
 
+export type FormFieldValue = string | boolean | number;
+
 function parseJSONFields(
   body: string,
   allowedFields: string[]
-): Record<string, string> | undefined {
+): Record<string, FormFieldValue> | undefined {
   let parsed: unknown;
   try {
     parsed = JSON.parse(body);
@@ -34,19 +36,28 @@ function parseJSONFields(
     return undefined;
   }
 
-  const fields: Record<string, string> = createSafeObject({});
+  const fields: Record<string, FormFieldValue> = createSafeObject({});
   for (const name of allowedFields) {
     if (!Object.prototype.hasOwnProperty.call(parsed, name)) {
       continue;
     }
     const value = parsed[name];
-    if (typeof value !== "string") {
-      continue;
+    if (typeof value === "string") {
+      if (value.length > MAX_JSON_STRING_LENGTH) {
+        return undefined;
+      }
+      fields[name] = value;
+    } else if (typeof value === "boolean") {
+      fields[name] = value;
+    } else if (typeof value === "number") {
+      // Omit non-finite numbers and integers outside the safe integer range
+      if (
+        Number.isFinite(value) &&
+        (!Number.isInteger(value) || Number.isSafeInteger(value))
+      ) {
+        fields[name] = value;
+      }
     }
-    if (value.length > MAX_JSON_STRING_LENGTH) {
-      return undefined;
-    }
-    fields[name] = value;
   }
 
   return fields;
@@ -62,7 +73,7 @@ export function extractFormFields({
   body: Buffer;
   bodyType?: FormBodyType;
   allowedFields: string[];
-}): Record<string, string> | undefined {
+}): Record<string, FormFieldValue> | undefined {
   const text = body.toString("utf-8");
   if (bodyType === "json") {
     return parseJSONFields(text, allowedFields);
