@@ -9,6 +9,8 @@ import type { Logger } from "../agent/logger/Logger";
 import { LoggerNoop } from "../agent/logger/LoggerNoop";
 import type { SidequestAPI } from "../agent/sidequest/SidequestAPI";
 import { SidequestAPIForTesting } from "../agent/sidequest/SidequestAPIForTesting";
+import type { SignalsAPI } from "../agent/signals/SignalsAPI";
+import { SignalsAPIForTesting } from "../agent/signals/SignalsAPIForTesting";
 import { wrap } from "./wrap";
 
 /**
@@ -23,6 +25,7 @@ export function createTestAgent(opts?: {
   suppressConsoleLog?: boolean;
   fetchListsAPI?: FetchListsAPI;
   sidequestAPI?: SidequestAPI;
+  signalsAPI?: SignalsAPI;
 }) {
   if (opts?.suppressConsoleLog ?? true) {
     wrap(console, "log", function log() {
@@ -38,7 +41,8 @@ export function createTestAgent(opts?: {
     opts?.serverless, // Defaults to undefined
     false, // During tests this is controlled by the AIKIDO_TEST_NEW_INSTRUMENTATION env var
     opts?.fetchListsAPI ?? new FetchListsAPIForTesting(),
-    opts?.sidequestAPI ?? new SidequestAPIForTesting()
+    opts?.sidequestAPI ?? new SidequestAPIForTesting(),
+    opts?.signalsAPI ?? new SignalsAPIForTesting()
   );
 
   setInstance(agent);
