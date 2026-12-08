@@ -14,7 +14,6 @@ import type {
 const POLL_INTERVAL_MS = 60 * 1000;
 const CONFIG_TIMEOUT_MS = 3000;
 const EVENT_REFRESH_THROTTLE_MS = 9 * 1000;
-const MAX_RESPONSE_TIMEOUT_MS = 1000;
 
 export type SidequestSettings = {
   responseTimeoutMs: number;
@@ -118,10 +117,7 @@ export class Sidequest {
     this.enabled = data.enabled;
     this.ips = new Set(data.sidequestIPs);
     this.settings = {
-      responseTimeoutMs: Math.min(
-        data.responseTimeoutMs,
-        MAX_RESPONSE_TIMEOUT_MS
-      ),
+      responseTimeoutMs: data.responseTimeoutMs,
       maxBodySizeBytes: data.maxBodySizeBytes,
       maxInflightRequests: data.maxInflightRequests,
     };
