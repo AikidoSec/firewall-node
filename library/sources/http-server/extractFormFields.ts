@@ -34,7 +34,6 @@ function parseJSONFields(
     return undefined;
   }
 
-  // Only copy allowlisted own string properties, other values are ignored
   const fields: Record<string, string> = createSafeObject({});
   for (const name of allowedFields) {
     if (!Object.prototype.hasOwnProperty.call(parsed, name)) {
