@@ -16,6 +16,7 @@ export class ReportingAPIForTesting implements ReportingAPI {
       blockNewOutgoingRequests: false,
       domains: [],
       excludedUserIdsFromRateLimiting: [],
+      groupIPv6ByPrefixLength: 64,
     }
   ) {}
 

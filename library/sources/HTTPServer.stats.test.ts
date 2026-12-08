@@ -26,6 +26,7 @@ const api = new ReportingAPIForTesting({
   ],
   heartbeatIntervalInMS: 10 * 60 * 1000,
   excludedUserIdsFromRateLimiting: [],
+  groupIPv6ByPrefixLength: 64,
 });
 
 const agent = createTestAgent({

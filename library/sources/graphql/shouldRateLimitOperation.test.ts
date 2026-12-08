@@ -44,7 +44,7 @@ t.test("it does not rate limit if endpoint not found", async () => {
   }
 });
 
-t.test("it rate limits query", async () => {
+t.test("it rate limits queries by IPv6 subnet", async () => {
   const agent = createTestAgent({
     token: new Token("123"),
     api: new ReportingAPIForTesting({
@@ -70,6 +70,7 @@ t.test("it rate limits query", async () => {
       heartbeatIntervalInMS: 10 * 60 * 1000,
       blockedUserIds: [],
       excludedUserIdsFromRateLimiting: [],
+      groupIPv6ByPrefixLength: 64,
     }),
   });
 
@@ -99,17 +100,19 @@ t.test("it rate limits query", async () => {
     route: "/graphql",
   };
 
-  for (let i = 0; i < 3; i++) {
+  for (const remoteAddress of ["2001:db8::1", "2001:db8::2", "2001:db8::3"]) {
+    context.remoteAddress = remoteAddress;
     t.same(shouldRateLimitOperation(agent, context, args), {
       block: false,
     });
   }
 
+  context.remoteAddress = "2001:db8::4";
   t.match(shouldRateLimitOperation(agent, context, args), {
     block: true,
     operationType: "query",
     source: "ip",
-    remoteAddress: "1.2.3.4",
+    remoteAddress: "2001:db8::4",
   });
 });
 
@@ -139,6 +142,7 @@ t.test("it rate limits mutation", async () => {
       heartbeatIntervalInMS: 10 * 60 * 1000,
       blockedUserIds: [],
       excludedUserIdsFromRateLimiting: [],
+      groupIPv6ByPrefixLength: 64,
     }),
   });
 
@@ -208,6 +212,7 @@ t.test("it rate limits by user", async () => {
       heartbeatIntervalInMS: 10 * 60 * 1000,
       blockedUserIds: [],
       excludedUserIdsFromRateLimiting: [],
+      groupIPv6ByPrefixLength: 64,
     }),
   });
 
@@ -280,6 +285,7 @@ t.test("it rate limits user groups", async () => {
       heartbeatIntervalInMS: 10 * 60 * 1000,
       blockedUserIds: [],
       excludedUserIdsFromRateLimiting: [],
+      groupIPv6ByPrefixLength: 64,
     }),
   });
 
@@ -400,6 +406,7 @@ t.test("exempt requests do not consume group and user buckets", async (t) => {
           heartbeatIntervalInMS: 10 * 60 * 1000,
           blockedUserIds: [],
           excludedUserIdsFromRateLimiting: ["excluded"],
+          groupIPv6ByPrefixLength: 64,
         }),
       });
 

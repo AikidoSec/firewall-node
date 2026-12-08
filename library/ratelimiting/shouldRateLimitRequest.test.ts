@@ -40,7 +40,8 @@ wrap(console, "warn", function warn() {
 
 async function createAgent(
   endpoints: EndpointConfig[] = [],
-  allowedIpAddresses: string[] = []
+  allowedIpAddresses: string[] = [],
+  groupIPv6ByPrefixLength = 64
 ) {
   const agent = createTestAgent({
     block: false,
@@ -53,6 +54,7 @@ async function createAgent(
       configUpdatedAt: 0,
       endpoints: endpoints,
       excludedUserIdsFromRateLimiting: ["excluded-user-id"],
+      groupIPv6ByPrefixLength,
     }),
   });
 
@@ -94,6 +96,44 @@ t.test("it rate limits by IP", async (t) => {
     block: true,
     trigger: "ip",
   });
+});
+
+t.test("it groups native IPv6 by the configured prefix length", async (t) => {
+  for (const prefixLength of [56, 64, 128]) {
+    const agent = await createAgent(
+      [
+        {
+          method: "POST",
+          route: "/login",
+          forceProtectionOff: false,
+          rateLimiting: {
+            enabled: true,
+            maxRequests: 1,
+            windowSizeInMS: 60_000,
+          },
+        },
+      ],
+      [],
+      prefixLength
+    );
+
+    const requests = [
+      ["2001:db8:0:1::1", false],
+      ["2001:0DB8:0000:0001:abcd:0:0:2", prefixLength < 128],
+      ["2001:db8:0:2::1", prefixLength === 56],
+      ["2001:db8:0:100::1", false],
+      ["::ffff:192.0.2.1", false],
+      ["0:0:0:0:0:ffff:c000:202", false],
+    ] as const;
+
+    for (const [address, block] of requests) {
+      t.match(
+        shouldRateLimitRequest(createContext(address), agent),
+        block ? { block, trigger: "ip" } : { block },
+        `${address} with /${prefixLength}`
+      );
+    }
+  }
 });
 
 t.test("it does not rate limit localhost in production", async (t) => {

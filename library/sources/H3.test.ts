@@ -34,6 +34,7 @@ const agent = createTestAgent({
     heartbeatIntervalInMS: 10 * 60 * 1000,
     allowedIPAddresses: ["4.3.2.1", "123.1.2.0/24"],
     excludedUserIdsFromRateLimiting: [],
+    groupIPv6ByPrefixLength: 64,
   }),
 });
 agent.start([new H3(), new HTTPServer()]);

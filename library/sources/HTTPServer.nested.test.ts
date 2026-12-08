@@ -16,6 +16,7 @@ const api = new ReportingAPIForTesting({
   endpoints: [],
   heartbeatIntervalInMS: 10 * 60 * 1000,
   excludedUserIdsFromRateLimiting: [],
+  groupIPv6ByPrefixLength: 64,
 });
 const agent = createTestAgent({
   token: new Token("123"),

@@ -2,6 +2,7 @@ import { Agent } from "../agent/Agent";
 import { Endpoint } from "../agent/Config";
 import { Context, updateContext } from "../agent/Context";
 import { isLocalhostIP } from "../helpers/isLocalhostIP";
+import { getIpRateLimitKey } from "./getIpRateLimitKey";
 import { getRateLimitedEndpoint } from "./getRateLimitedEndpoint";
 
 type Result =
@@ -113,10 +114,14 @@ export function shouldRateLimitRequest(
   }
 
   if (context.remoteAddress) {
+    const ipKey = getIpRateLimitKey(
+      context.remoteAddress,
+      agent.getConfig().getGroupIPv6ByPrefixLength()
+    );
     const result = agent
       .getRateLimiter()
       .isAllowed(
-        `${endpoint.method}:${endpoint.route}:ip:${context.remoteAddress}`,
+        `${endpoint.method}:${endpoint.route}:${ipKey}`,
         windowSizeInMS,
         maxRequests
       );

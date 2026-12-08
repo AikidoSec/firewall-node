@@ -29,6 +29,7 @@ const agent = createTestAgent({
     heartbeatIntervalInMS: 10 * 60 * 1000,
     allowedIPAddresses: ["5.6.7.8"],
     excludedUserIdsFromRateLimiting: [],
+    groupIPv6ByPrefixLength: 64,
   }),
   fetchListsAPI: new FetchListsAPIForTesting({
     blockedIPAddresses: [

@@ -356,6 +356,10 @@ export class Agent {
         this.serviceConfig.updateDomains(response.domains);
       }
 
+      this.serviceConfig.setGroupIPv6ByPrefixLength(
+        response.groupIPv6ByPrefixLength
+      );
+
       if (
         response.excludedUserIdsFromRateLimiting &&
         Array.isArray(response.excludedUserIdsFromRateLimiting)
