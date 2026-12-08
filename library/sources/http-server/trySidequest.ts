@@ -5,7 +5,7 @@ import type { Context } from "../../agent/Context";
 import type { Sidequest } from "../../agent/sidequest/Sidequest";
 import type { Decoy } from "../../agent/sidequest/SidequestAPI";
 import { Deadline } from "../../agent/sidequest/Deadline";
-import { extractFormFields } from "./extractFormFields";
+import { extractFormFields, type FormBodyType } from "./extractFormFields";
 import { replaceRequestBody } from "./replaceRequestBody";
 
 const FRAMING_HEADERS = new Set([
@@ -30,21 +30,31 @@ export type SidequestResult = { type: "handled" } | { type: "not-handled" };
 const handled: SidequestResult = { type: "handled" };
 const notHandled: SidequestResult = { type: "not-handled" };
 
-function isFormUrlEncoded(contentType: string | undefined): boolean {
+function getFormBodyType(
+  contentType: string | undefined
+): FormBodyType | undefined {
   const mediaType = contentType?.split(";")[0].trim().toLowerCase();
 
-  return mediaType === "application/x-www-form-urlencoded";
+  switch (mediaType) {
+    case "application/x-www-form-urlencoded":
+      return "urlencoded";
+    case "application/json":
+      return "json";
+    default:
+      return undefined;
+  }
 }
 
 async function readFormBody(
   req: IncomingMessage,
   limit: number
-): Promise<Buffer | undefined> {
+): Promise<{ body: Buffer; bodyType: FormBodyType } | undefined> {
   if (req.headers["content-encoding"] !== undefined) {
     return undefined;
   }
 
-  if (!isFormUrlEncoded(req.headers["content-type"])) {
+  const bodyType = getFormBodyType(req.headers["content-type"]);
+  if (!bodyType) {
     return undefined;
   }
 
@@ -69,7 +79,7 @@ async function readFormBody(
   stream.push(body);
   stream.push(null);
   replaceRequestBody(req, stream);
-  return body;
+  return { body, bodyType };
 }
 
 function sendDecoy(
@@ -198,13 +208,14 @@ async function serveDecoy({
       return notHandled;
     }
 
-    const body = await readFormBody(req, settings.maxBodySizeBytes);
-    if (!body) {
+    const formBody = await readFormBody(req, settings.maxBodySizeBytes);
+    if (!formBody) {
       return notHandled;
     }
 
     const bodyFields = extractFormFields({
-      body,
+      body: formBody.body,
+      bodyType: formBody.bodyType,
       allowedFields: action.bodyFields,
     });
     if (!bodyFields || deadline.hasPassed()) {

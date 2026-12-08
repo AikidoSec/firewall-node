@@ -10,6 +10,7 @@ import { setTimeout as delay } from "node:timers/promises";
 const testServerUrl = "http://localhost:5874";
 const IP = "127.0.0.1";
 const FORM = { "Content-Type": "application/x-www-form-urlencoded" };
+const JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8" };
 const DECOY_PATH = "/test%2Fdecoy";
 const FORM_PATH = "/test-form";
 const FORM_MISS_PATH = "/test-form-miss";
@@ -194,17 +195,26 @@ test(
       });
     }
 
+    response = await send(FORM_PATH, {
+      method: "POST",
+      headers: JSON_HEADERS,
+      body: '{"challenge":"test-challenge","field":"example","x":"y","n":1}',
+    });
+    equal(response.status, 200);
+    equal(await response.text(), "test continuation response");
+    deepEqual((await traffic()).submissions.at(-1), {
+      ipAddress: IP,
+      continuationId: "test-continuation",
+      bodyFields: { field: "example", challenge: "test-challenge" },
+    });
+
     for (const [path, headers, body, expectedSubmissions] of [
       ["/normal", FORM, "challenge=test-challenge&field=example", 0],
       [FORM_PATH, FORM, "challenge=wrong&field=example", 1],
       [FORM_MISS_PATH, FORM, "challenge=test-challenge&field=example", 1],
       [FORM_PATH, FORM, `challenge=test-challenge&field=${"x".repeat(64)}`, 0],
-      [
-        FORM_PATH,
-        { "Content-Type": "application/json" },
-        '{"challenge":"test-challenge","field":"example"}',
-        0,
-      ],
+      [FORM_PATH, JSON_HEADERS, '["challenge","test-challenge"]', 0],
+      [FORM_PATH, JSON_HEADERS, '{"challenge":"test-challenge"', 0],
     ]) {
       const previousSubmissions = (await traffic()).submissions.length;
       response = await send(path, { method: "POST", headers, body });
