@@ -40,7 +40,7 @@ export class Hono implements Wrapper {
   wrap(hooks: Hooks) {
     hooks
       .addPackage("hono")
-      .withVersion("^4.0.0")
+      .withVersion("^5.0.0 || ^4.0.0")
       .onRequire((exports, pkgInfo) => {
         const newExports = Object.create(exports);
 

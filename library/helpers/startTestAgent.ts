@@ -5,6 +5,7 @@ import { __internalRewritePackageName } from "../agent/hooks/wrapRequire";
 import type { Logger } from "../agent/logger/Logger";
 import { Wrapper } from "../agent/Wrapper";
 import { createTestAgent } from "./createTestAgent";
+import type { FetchListsAPI } from "../agent/api/FetchListsAPI";
 
 type PackageName = string;
 type AliasToRequire = string;
@@ -20,6 +21,7 @@ export function startTestAgent(opts: {
   serverless?: string;
   wrappers: Wrapper[];
   rewrite: Record<PackageName, AliasToRequire>;
+  fetchListsAPI?: FetchListsAPI;
 }) {
   const agent = createTestAgent(opts);
 
