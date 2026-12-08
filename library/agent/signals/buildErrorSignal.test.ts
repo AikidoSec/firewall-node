@@ -1,4 +1,5 @@
 import * as t from "tap";
+import type { Test } from "tap";
 import type { Context } from "../Context";
 import { buildErrorSignal, buildErrorSignalMetadata } from "./buildErrorSignal";
 
@@ -116,7 +117,7 @@ t.test("it returns undefined without an IP address", async (t) => {
   );
 });
 
-function pollute(t: Tap.Test, keys: string[]) {
+function pollute(t: Test, keys: string[]) {
   for (const key of keys) {
     // @ts-expect-error
     Object.prototype[key] = "polluted";
