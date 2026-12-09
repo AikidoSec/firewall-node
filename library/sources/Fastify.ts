@@ -3,6 +3,7 @@ import { Hooks } from "../agent/hooks/Hooks";
 import { Wrapper } from "../agent/Wrapper";
 import { isPlainObject } from "../helpers/isPlainObject";
 import { wrapHandler } from "./fastify/wrapHandler";
+import { observeError } from "./fastify/observeError";
 import { wrapNewInstance } from "../agent/hooks/wrapNewInstance";
 import { wrapExport } from "../agent/hooks/wrapExport";
 import { PartialWrapPackageInfo } from "../agent/hooks/WrapPackageInfo";
@@ -31,6 +32,8 @@ const hookOptionNames = [
   "onTimeout",
   "onRequestAbort",
 ];
+
+const instancesWithObserver = new WeakSet<object>();
 
 export class Fastify implements Wrapper {
   private wrapRequestArgs(args: unknown[]) {
@@ -156,10 +159,34 @@ export class Fastify implements Wrapper {
           this.wrapNewRouteMethod(args, returnValue, pkgInfo),
       });
     }
+
+    this.observeErrors(instance);
+  }
+
+  private observeErrors(instance: any) {
+    if (
+      !instance ||
+      typeof instance.addHook !== "function" ||
+      instancesWithObserver.has(instance)
+    ) {
+      return instance;
+    }
+
+    instancesWithObserver.add(instance);
+    instance.addHook("onError", observeError);
+
+    return instance;
   }
 
   private getFunctionInstructions(): PackageFunctionInstrumentationInstruction[] {
     return [
+      {
+        name: "fastify",
+        nodeType: "FunctionDeclaration",
+        operationKind: undefined,
+        modifyReturnValue: (args, returnValue) =>
+          this.observeErrors(returnValue),
+      },
       {
         name: "addHook",
         nodeType: "FunctionDeclaration",
