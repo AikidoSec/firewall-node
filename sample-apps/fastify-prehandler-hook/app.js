@@ -1,6 +1,7 @@
 const Zen = require("@aikidosec/firewall");
 
 const fastify = require("fastify");
+const { readdir } = require("fs");
 
 require("@aikidosec/firewall/nopp");
 
@@ -46,6 +47,36 @@ async function authenticate(request, reply) {
       });
     }
   );
+
+  app.get("/error-signals/throws", () => {
+    throw new Error("error-signals: thrown");
+  });
+
+  app.get("/error-signals/async-rejects", async () => {
+    throw new Error("error-signals: async rejects");
+  });
+
+  app.get(
+    "/error-signals/hook-error",
+    {
+      preHandler: (request, reply, done) => {
+        done(new Error("error-signals: hook error"));
+      },
+    },
+    () => "ok"
+  );
+
+  app.get("/error-signals/handled-400", () => {
+    throw Object.assign(new Error("error-signals: handled 400"), {
+      statusCode: 400,
+    });
+  });
+
+  app.get("/error-signals/attack", (request, reply) => {
+    readdir(request.query.directory, () => {
+      reply.send("ok");
+    });
+  });
 
   try {
     await app.listen({ port: getPort() });

@@ -4,38 +4,12 @@ import { resolve } from "node:path";
 import { test } from "node:test";
 import { getRandomPort } from "./utils/get-port.mjs";
 import { timeout } from "./utils/timeout.mjs";
+import { testServerUrl, waitForSignals } from "./utils/signals.mjs";
 
 const pathToAppDir = resolve(
   import.meta.dirname,
   "../../sample-apps/express5-esm"
 );
-const testServerUrl = "http://localhost:5874";
-
-async function getBatches(token) {
-  const response = await fetch(`${testServerUrl}/api/runtime/signals`, {
-    headers: { Authorization: token },
-    signal: AbortSignal.timeout(5000),
-  });
-  return await response.json();
-}
-
-async function waitForSignals(token, count) {
-  const deadline = Date.now() + 10000;
-
-  while (Date.now() < deadline) {
-    const batches = await getBatches(token);
-    const signals = batches.flatMap((batch) => batch.signals);
-
-    if (signals.length >= count) {
-      return batches;
-    }
-
-    await timeout(100);
-  }
-
-  throw new Error("Timed out waiting for signals");
-}
-
 test("it reports errors that result in a 5xx response as signals", async () => {
   const appResponse = await fetch(`${testServerUrl}/api/runtime/apps`, {
     method: "POST",
