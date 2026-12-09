@@ -42,6 +42,7 @@ export type Context = {
   bypassRequest?: boolean; // Used to disable protection (like bypassed Ips)
   customEventsTracked?: number;
   customEventLimitWarningLogged?: boolean;
+  error?: { value: unknown };
 };
 
 /**

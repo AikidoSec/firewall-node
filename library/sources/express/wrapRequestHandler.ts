@@ -1,7 +1,19 @@
 import type { RequestHandler } from "express";
-import { runWithContext } from "../../agent/Context";
+import { type Context, getContext, runWithContext } from "../../agent/Context";
+import { recordError } from "../../agent/signals/recordError";
 import { contextFromRequest } from "./contextFromRequest";
 import { createWrappedFunction } from "../../helpers/wrap";
+
+function observeNext(next: Function, context: Context | undefined): Function {
+  return function observedNext(this: unknown, error?: unknown) {
+    // "route" and "router" are used by express to skip to the next route / router
+    if (error && error !== "route" && error !== "router") {
+      recordError(context, error);
+    }
+
+    return next.apply(this, arguments);
+  };
+}
 
 export function wrapRequestHandler(handler: RequestHandler): RequestHandler {
   const fn = createWrappedFunction(handler, function wrap(handler) {
@@ -13,7 +25,19 @@ export function wrapRequestHandler(handler: RequestHandler): RequestHandler {
       const context = contextFromRequest(arguments[0]);
 
       return runWithContext(context, () => {
-        return handler.apply(this, arguments);
+        const current = getContext();
+        const args = Array.from(arguments);
+
+        if (typeof args[2] === "function") {
+          args[2] = observeNext(args[2], current);
+        }
+
+        try {
+          return handler.apply(this, args as any);
+        } catch (error) {
+          recordError(current, error);
+          throw error;
+        }
       });
     };
   }) as RequestHandler;
