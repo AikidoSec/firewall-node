@@ -1,6 +1,8 @@
 const Zen = require("@aikidosec/firewall");
 const { serve } = require("@hono/node-server");
 const { Hono } = require("hono");
+const { HTTPException } = require("hono/http-exception");
+const { readdir } = require("fs");
 const { createConnection } = require("./db");
 const Cats = require("./Cats");
 
@@ -84,6 +86,23 @@ async function main() {
     } catch {
       return c.json({ error: "Failed to clear cats" }, 500);
     }
+  });
+
+  app.get("/error-signals/throws", () => {
+    throw new Error("error-signals: thrown");
+  });
+
+  app.get("/error-signals/async-rejects", async () => {
+    throw new Error("error-signals: async rejects");
+  });
+
+  app.get("/error-signals/handled-400", () => {
+    throw new HTTPException(400, { message: "error-signals: handled 400" });
+  });
+
+  app.get("/error-signals/attack", async (c) => {
+    await new Promise((resolve) => readdir(c.req.query("directory"), resolve));
+    return c.text("ok");
   });
 
   return app;
