@@ -9,7 +9,6 @@ const MAX_PENDING_SIGNALS = 1000;
 const MAX_BATCH_SIZE = 100;
 const FLUSH_INTERVAL_MS = 1000;
 const HTTP_TIMEOUT_MS = 60 * 1000;
-const RETRY_DELAY_MS = 1000;
 const LOG_INTERVAL_MS = 60 * 1000;
 
 export class SignalQueue {
@@ -108,32 +107,18 @@ export class SignalQueue {
     batch: SignalsBatch,
     deadline?: Deadline
   ): Promise<void> {
-    let result = await this.attempt(batch, deadline);
-
-    if (!result.success && result.error === "unavailable") {
-      await sleep(RETRY_DELAY_MS, undefined, { ref: !!deadline });
-
-      if (deadline?.hasPassed()) {
-        return;
-      }
-
-      result = await this.attempt(batch, deadline);
-    }
-
-    if (!result.success) {
-      this.log(`Failed to send signals (${result.error})`);
-    }
-  }
-
-  private async attempt(batch: SignalsBatch, deadline?: Deadline) {
     const timeoutInMS = deadline
       ? Math.min(HTTP_TIMEOUT_MS, deadline.remainingMs())
       : HTTP_TIMEOUT_MS;
 
     try {
-      return await this.api.send(this.token, batch, timeoutInMS);
+      const result = await this.api.send(this.token, batch, timeoutInMS);
+
+      if (!result.success) {
+        this.log(`Failed to send signals (${result.error})`);
+      }
     } catch {
-      return { success: false, error: "unknown_error" } as const;
+      this.log("Failed to send signals (unknown_error)");
     }
   }
 

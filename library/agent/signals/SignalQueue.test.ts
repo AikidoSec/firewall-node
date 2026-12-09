@@ -99,23 +99,7 @@ t.test("it flushes when 100 signals are pending", async (t) => {
   t.same(api.getBatches()[0].signals.length, 100);
 });
 
-t.test("it retries a 503 once", async (t) => {
-  const results: SignalsAPIResponse[] = [
-    { success: false, error: "unavailable" },
-    { success: true },
-  ];
-  const api = new SignalsAPIForTesting(() => results.shift()!);
-  const { queue, logger } = setup(api);
-
-  queue.add(signal(1));
-  await queue.shutdown(5000);
-
-  t.same(api.getBatches().length, 2);
-  t.same(api.getBatches()[0], api.getBatches()[1]);
-  t.same(logger.getMessages(), []);
-});
-
-t.test("it drops the batch if the retry fails", async (t) => {
+t.test("it drops the batch if sending fails", async (t) => {
   const api = new SignalsAPIForTesting({
     success: false,
     error: "unavailable",
@@ -125,13 +109,14 @@ t.test("it drops the batch if the retry fails", async (t) => {
   queue.add(signal(1));
   await queue.shutdown(5000);
 
-  t.same(api.getBatches().length, 2);
+  t.same(api.getBatches().length, 1);
   t.same(queue.getPendingCount(), 0);
   t.same(logger.getMessages(), ["Failed to send signals (unavailable)"]);
 });
 
-t.test("it does not retry other errors", async (t) => {
+t.test("it does not retry failed requests", async (t) => {
   for (const error of [
+    "unavailable",
     "timeout",
     "rate_limited",
     "invalid_token",

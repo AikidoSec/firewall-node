@@ -45,8 +45,8 @@ import { isFeatureEnabled } from "../helpers/featureFlags";
 import { Sidequest } from "./sidequest/Sidequest";
 import type { SidequestAPI } from "./sidequest/SidequestAPI";
 import { SidequestAPINodeHTTP } from "./sidequest/SidequestAPINodeHTTP";
-import type { SignalsAPI } from "./signals/SignalsAPI";
 import type { SignalsAgentInfo } from "./signals/Signal";
+import type { SignalsAPI } from "./signals/SignalsAPI";
 import { SignalsAPINodeHTTP } from "./signals/SignalsAPINodeHTTP";
 import { SignalQueue } from "./signals/SignalQueue";
 import { buildErrorSignal } from "./signals/buildErrorSignal";
@@ -850,11 +850,6 @@ export class Agent {
     this.pendingEvents.onAPICall(promise);
   }
 
-  /**
-   * Queues an error signal for an error that occurred while handling a request.
-   * The signal is delivered in the background (best effort).
-   * The caller is responsible for not passing errors that were thrown by Zen to block an attack.
-   */
   onErrorSignal(error: unknown, context: Context | undefined) {
     if (!this.signals || !context) {
       return;
