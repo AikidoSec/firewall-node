@@ -38,7 +38,10 @@ async function setup(statusCode: number, delayMs = 0) {
   await new Promise<void>((resolve) => server.listen(0, resolve));
   process.env.AIKIDO_ENDPOINT = `http://localhost:${(server.address() as { port: number }).port}/`;
   t.teardown(() => {
-    server.closeAllConnections();
+    // closeAllConnections() is not available in Node.js 16
+    if (typeof server.closeAllConnections === "function") {
+      server.closeAllConnections();
+    }
     server.close();
     delete process.env.AIKIDO_ENDPOINT;
   });
