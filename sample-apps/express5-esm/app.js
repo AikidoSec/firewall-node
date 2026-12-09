@@ -39,6 +39,28 @@ app.get("/http-request", async (req, res) => {
   res.json({ method: "http.request", status: statusCode });
 });
 
+app.get("/error-signals/throws", () => {
+  throw new Error("error-signals: thrown");
+});
+
+app.get("/error-signals/next-error", (req, res, next) => {
+  next(new Error("error-signals: passed to next"));
+});
+
+app.get("/error-signals/handled-400", (req, res, next) => {
+  next(new Error("error-signals: handled 400"));
+});
+
+app.use("/error-signals/handled-400", (err, req, res, next) => {
+  res.status(400).send("bad request");
+});
+
+app.get("/error-signals/attack", (req, res) => {
+  readdir(req.query.directory, () => {
+    res.send("ok");
+  });
+});
+
 const router = express.Router();
 
 router.get("/files/:directory", (req, res) => {
