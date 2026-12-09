@@ -4,6 +4,9 @@ import { Hooks } from "../agent/hooks/Hooks";
 import { Wrapper } from "../agent/Wrapper";
 import { wrapRequestHandler } from "./express/wrapRequestHandler";
 import { wrapExport } from "../agent/hooks/wrapExport";
+import { getContext } from "../agent/Context";
+import { observeNext } from "./express/observeNext";
+import type { PackageFunctionInstrumentationInstruction } from "../agent/hooks/instrumentation/types";
 
 export class Express implements Wrapper {
   private wrapArgs(args: unknown[]): unknown[] {
@@ -37,6 +40,28 @@ export class Express implements Wrapper {
 
       return wrapRequestHandler(arg as RequestHandler);
     });
+  }
+
+  private observeLayerNext(args: unknown[]): unknown[] {
+    if (typeof args[2] !== "function") {
+      return args;
+    }
+    const modified = Array.from(args);
+    modified[2] = observeNext(args[2], getContext());
+    return modified;
+  }
+
+  private layerInstrumentation(
+    name: string
+  ): PackageFunctionInstrumentationInstruction[] {
+    return [
+      {
+        nodeType: "FunctionAssignment",
+        name,
+        operationKind: undefined,
+        modifyArgs: (args) => this.observeLayerNext(args),
+      },
+    ];
   }
 
   wrap(hooks: Hooks) {
@@ -77,6 +102,17 @@ export class Express implements Wrapper {
           kind: undefined,
           modifyArgs: (args) => this.wrapParamArgs(args),
         });
+      })
+      // Express 4
+      .onFileRequire("lib/router/layer.js", (exports, pkgInfo) => {
+        wrapExport(exports.prototype, "handle_request", pkgInfo, {
+          kind: undefined,
+          modifyArgs: (args) => this.observeLayerNext(args),
+        });
+      })
+      .addFileInstrumentation({
+        path: "lib/router/layer.js",
+        functions: this.layerInstrumentation("Layer.prototype.handle_request"),
       })
       .addFileInstrumentation({
         path: "lib/application.js",
@@ -138,6 +174,21 @@ export class Express implements Wrapper {
             }
           },
         },
+      });
+
+    // Express 5 uses the "router" package
+    hooks
+      .addPackage("router")
+      .withVersion("^2.0.0")
+      .onFileRequire("lib/layer.js", (exports, pkgInfo) => {
+        wrapExport(exports.prototype, "handleRequest", pkgInfo, {
+          kind: undefined,
+          modifyArgs: (args) => this.observeLayerNext(args),
+        });
+      })
+      .addFileInstrumentation({
+        path: "lib/layer.js",
+        functions: this.layerInstrumentation("Layer.prototype.handleRequest"),
       });
   }
 }

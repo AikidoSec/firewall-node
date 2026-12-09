@@ -410,6 +410,24 @@ export async function createExpressTests(expressPackageName: string) {
       res.send("ok");
     });
 
+    const signalsRouter = express.Router();
+    signalsRouter.use("/router-use", (req, res, next) => {
+      next(new Error("error-signals: router.use"));
+    });
+    signalsRouter.use(
+      (err: unknown, req: Request, res: Response, next: NextFunction) => {
+        res.status(500).send("handled by router");
+      }
+    );
+    app.use("/error-signals", signalsRouter);
+
+    if (!expressPackageName.endsWith("v4")) {
+      // Express 4 does not handle rejected promises
+      app.get("/error-signals/async-rejects", async () => {
+        throw new Error("error-signals: async rejects");
+      });
+    }
+
     app.get("/error-signals/attack", (req, res) => {
       readdirSync(req.query.directory as string);
       res.send("ok");
@@ -1153,6 +1171,10 @@ export async function createExpressTests(expressPackageName: string) {
       "/error-signals/propagates",
       "/error-signals/route-skip",
       "/error-signals/attack?directory=../../",
+      "/error-signals/router-use",
+      ...(expressPackageName.endsWith("v4")
+        ? []
+        : ["/error-signals/async-rejects"]),
     ];
 
     const statusCodes = [];
@@ -1163,7 +1185,12 @@ export async function createExpressTests(expressPackageName: string) {
       statusCodes.push(response.statusCode);
     }
 
-    t.same(statusCodes, [500, 500, 400, 500, 200, 500]);
+    t.same(
+      statusCodes,
+      expressPackageName.endsWith("v4")
+        ? [500, 500, 400, 500, 200, 500, 500]
+        : [500, 500, 400, 500, 200, 500, 500, 500]
+    );
 
     await agent.shutdown(1000);
 
@@ -1178,6 +1205,10 @@ export async function createExpressTests(expressPackageName: string) {
         "error-signals: thrown",
         "error-signals: passed to next",
         "error-signals: propagates",
+        "error-signals: router.use",
+        ...(expressPackageName.endsWith("v4")
+          ? []
+          : ["error-signals: async rejects"]),
       ]
     );
     t.same(signals[0].request.ipAddress, "1.2.3.4");
