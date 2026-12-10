@@ -1,5 +1,6 @@
 /* oxlint-disable no-console */
 
+import { supportedFeatures } from "./supportedFeatures";
 import { platform, release } from "os";
 import { getAgentVersion } from "../helpers/getAgentVersion";
 import { getInstanceHostname } from "../helpers/getInstanceHostname";
@@ -174,6 +175,7 @@ export class Agent {
           type: "started",
           time: Date.now(),
           agent: this.getAgentInfo(),
+          supportedFeatures: supportedFeatures,
         },
         // We don't use `this.timeoutInMS` for startup event
         // Since Node.js is single threaded, the HTTP request is fired before other imports are required

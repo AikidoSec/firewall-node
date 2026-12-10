@@ -29,6 +29,7 @@ export type AgentInfo = {
 type Started = {
   type: "started";
   agent: AgentInfo;
+  supportedFeatures: string[];
   time: number;
 };
 

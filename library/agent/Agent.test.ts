@@ -115,6 +115,15 @@ t.test("it sends started event", async (t) => {
           arch: process.arch,
         },
       },
+      supportedFeatures: [
+        "sidequest",
+        "request_count_exclusions",
+        "rate_limit_user_exclusions",
+        "idor_protection",
+        "packages",
+        "ai_monitoring",
+        "error_signals",
+      ],
     },
   ]);
 

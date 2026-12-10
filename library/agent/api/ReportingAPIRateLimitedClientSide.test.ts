@@ -127,6 +127,7 @@ t.test("it throttles attack events", async () => {
 function generateStartedEvent(): Event {
   return {
     type: "started",
+    supportedFeatures: [],
     time: Date.now(),
     agent: {
       version: "1.0.0",
