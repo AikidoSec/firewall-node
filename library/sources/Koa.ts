@@ -3,11 +3,38 @@ import type { Wrapper } from "../agent/Wrapper";
 import { wrapExport } from "../agent/hooks/wrapExport";
 import { wrapNewInstance } from "../agent/hooks/wrapNewInstance";
 import { wrapMiddleware } from "./koa/wrapMiddleware";
+import { observeError } from "./koa/observeError";
 import type { Middleware } from "koa";
 import { isDeprecatedGenerator } from "./koa/isDeprecatedGenerator";
 import type * as KoaRouter from "@koa/router";
 
+const appsWithObserver = new WeakSet<object>();
+
+function isKoaInstance(
+  app: unknown
+): app is { on: (event: string, listener: Function) => unknown } {
+  return (
+    !!app &&
+    typeof app === "object" &&
+    "on" in app &&
+    typeof app.on === "function"
+  );
+}
+
 export class Koa implements Wrapper {
+  /**
+   * This must happen after `app.callback()` ran (called by `app.listen()` too),
+   * because Koa only installs its default error logger if there are no `error` listeners yet.
+   */
+  private observeErrors(app: unknown) {
+    if (!isKoaInstance(app) || appsWithObserver.has(app)) {
+      return;
+    }
+
+    appsWithObserver.add(app);
+    app.on("error", observeError);
+  }
+
   private wrapUseArgs(args: unknown[]) {
     if (typeof args[0] === "function") {
       // Check if the middleware is a generator function
@@ -43,6 +70,13 @@ export class Koa implements Wrapper {
             kind: undefined,
             modifyArgs: this.wrapUseArgs,
           });
+          wrapExport(instance, "callback", pkgInfo, {
+            kind: undefined,
+            modifyReturnValue: (args, returnValue, agent, app) => {
+              this.observeErrors(app);
+              return returnValue;
+            },
+          });
         });
       })
       .addFileInstrumentation({
@@ -53,6 +87,15 @@ export class Koa implements Wrapper {
             nodeType: "MethodDefinition",
             operationKind: undefined,
             modifyArgs: (args) => this.wrapUseArgs(args),
+          },
+          {
+            name: "callback",
+            nodeType: "MethodDefinition",
+            operationKind: undefined,
+            modifyReturnValue: (args, returnValue, agent, app) => {
+              this.observeErrors(app);
+              return returnValue;
+            },
           },
         ],
       });

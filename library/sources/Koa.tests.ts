@@ -10,10 +10,14 @@ import { getContext } from "../agent/Context";
 import { addKoaMiddleware } from "../middleware/koa";
 import { startTestAgent } from "../helpers/startTestAgent";
 import { isEsmUnitTest } from "../helpers/isEsmUnitTest";
+import { FileSystem } from "../sinks/FileSystem";
+import { SignalsAPIForTesting } from "../agent/signals/SignalsAPIForTesting";
 
 // Async needed because `require(...)` is translated to `await import(..)` when running tests in ESM mode
 export async function createKoaTests(koaPackageName: string) {
+  const signalsAPI = new SignalsAPIForTesting();
   const agent = startTestAgent({
+    signalsAPI,
     block: true,
     api: new ReportingAPIForTesting({
       success: true,
@@ -37,7 +41,7 @@ export async function createKoaTests(koaPackageName: string) {
     }),
     token: new Token("123"),
     serverless: undefined,
-    wrappers: [new Koa(), new HTTPServer()],
+    wrappers: [new Koa(), new HTTPServer(), new FileSystem()],
     rewrite: {
       koa: koaPackageName,
     },
@@ -241,5 +245,86 @@ export async function createKoaTests(koaPackageName: string) {
       route: "/context",
       subdomains: [],
     });
+  });
+
+  t.test("it records errors and sends signals for 5xx responses", async (t) => {
+    const original = Object.assign(new Error("error-signals: identity"), {
+      code: "E_TEST",
+    });
+    let received: unknown;
+
+    const app = new koa();
+    app.silent = true;
+    app.use(async (ctx, next) => {
+      try {
+        await next();
+      } catch (error) {
+        if (ctx.path === "/error-signals/recovered") {
+          ctx.body = "recovered";
+          return;
+        }
+        throw error;
+      }
+    });
+    app.use(async (ctx) => {
+      switch (ctx.path) {
+        case "/error-signals/handled-4xx":
+          ctx.throw(400, "error-signals: handled 4xx");
+          break;
+        case "/error-signals/recovered":
+          throw new Error("error-signals: recovered");
+        case "/error-signals/attack":
+          require("fs").readdir(ctx.query.directory).unref();
+          ctx.body = "ok";
+          break;
+        case "/error-signals/throws":
+          throw new Error("error-signals: thrown");
+        case "/error-signals/async-rejects":
+          await Promise.resolve();
+          throw new Error("error-signals: async rejects");
+        case "/error-signals/identity":
+          throw original;
+      }
+    });
+    app.on("error", (error) => {
+      received = error;
+    });
+
+    // Koa's own listener is still registered
+    const handler = app.callback();
+    t.equal(app.listenerCount("error"), 2);
+    app.callback();
+    t.equal(app.listenerCount("error"), 2);
+
+    const statusCodes = [];
+    for (const path of [
+      "/error-signals/handled-4xx",
+      "/error-signals/recovered",
+      "/error-signals/attack?directory=../../",
+      "/error-signals/throws",
+      "/error-signals/async-rejects",
+      "/error-signals/identity",
+    ]) {
+      statusCodes.push((await request(handler).get(path)).status);
+    }
+
+    t.same(statusCodes, [400, 200, 500, 500, 500, 500]);
+    t.equal(received, original);
+    t.same(original.code, "E_TEST");
+
+    await agent.shutdown(1000);
+
+    const signals = signalsAPI.getBatches().flatMap((batch) => batch.signals);
+
+    t.same(
+      signals.map((signal) => signal.metadata.message),
+      [
+        "error-signals: thrown",
+        "error-signals: async rejects",
+        "error-signals: identity",
+      ]
+    );
+    t.same(signals[0].request.route, "/error-signals/throws");
+    t.same(signals[0].request.method, "GET");
   });
 }
