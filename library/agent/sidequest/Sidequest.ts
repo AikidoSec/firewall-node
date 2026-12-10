@@ -12,7 +12,7 @@ import type {
 } from "./SidequestAPI";
 
 const POLL_INTERVAL_MS = 60 * 1000;
-const CONFIG_TIMEOUT_MS = 3000;
+const CONFIG_TIMEOUT_MS = 10 * 1000;
 const EVENT_REFRESH_THROTTLE_MS = 9 * 1000;
 
 export type SidequestSettings = {
