@@ -590,6 +590,56 @@ t.test("it works with app using another", opts, async (t) => {
 });
 
 t.test(
+  "it forwards all hook arguments and ignores non-hook options",
+  opts,
+  async (t) => {
+    const { Elysia } = require("elysia") as typeof import("elysia");
+    const { node } = require("@elysia/node") as typeof import("@elysia/node");
+
+    const app = new Elysia({ adapter: node() })
+      .macro("formatWith", (format: (value: string) => string) => ({
+        beforeHandle: () => format("hello"),
+      }))
+      .post("/parse", ({ body }) => ({ body }), {
+        parse: async ({ request }: any, contentType: string) => {
+          if (contentType === "text/plain") {
+            return (await request.text()).toUpperCase();
+          }
+          return "unexpected content type";
+        },
+      })
+      .get("/macro", () => "fallback", {
+        formatWith: (value: string) => value.toUpperCase(),
+      } as any);
+
+    const _server = await new Promise<any>((resolve) =>
+      app.listen(PORT + 9, resolve)
+    );
+
+    const parsed = await fetch({
+      url: new URL(`http://127.0.0.1:${PORT + 9}/parse`),
+      method: "POST",
+      headers: { "content-type": "text/plain" },
+      body: "hello",
+      timeoutInMS: 2000,
+    });
+    t.same(parsed.statusCode, 200);
+    t.same(JSON.parse(parsed.body), { body: "HELLO" });
+
+    const macro = await fetch({
+      url: new URL(`http://127.0.0.1:${PORT + 9}/macro`),
+      method: "GET",
+      headers: {},
+      timeoutInMS: 2000,
+    });
+    t.same(macro.statusCode, 200);
+    t.same(macro.body, "HELLO");
+
+    await _server?.stop();
+  }
+);
+
+t.test(
   "it records errors and sends signals for 5xx responses",
   opts,
   async (t) => {

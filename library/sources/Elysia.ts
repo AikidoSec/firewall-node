@@ -4,64 +4,75 @@ import { wrapRequestHandler } from "./elysia/wrapRequestHandler";
 import { wrapExport } from "../agent/hooks/wrapExport";
 import { isPlainObject } from "../helpers/isPlainObject";
 
+const REQUEST_HOOKS = new Set([
+  "request",
+  "parse",
+  "transform",
+  "derive",
+  "resolve",
+  "beforeHandle",
+  "afterHandle",
+  "mapResponse",
+  "afterResponse",
+  "error",
+]);
+
+type Wrappable = Parameters<typeof wrapRequestHandler>[0];
+
 export class Elysia implements Wrapper {
-  // Wraps the hooks in per-route option objects,
-  // e.g. `app.get("/", handler, { beforeHandle: fn })`
-  private wrapHookObject(obj: Record<string, unknown>) {
-    for (const [key, value] of Object.entries(obj)) {
-      if (typeof value === "function") {
-        obj[key] = wrapRequestHandler(
-          value as Parameters<typeof wrapRequestHandler>[0]
-        );
-      } else if (Array.isArray(value)) {
-        obj[key] = this.wrapOnArgs(value);
-      }
+  private wrapHook(hook: unknown): unknown {
+    if (typeof hook === "function") {
+      return wrapRequestHandler(hook as Wrappable);
     }
 
-    return obj;
+    if (Array.isArray(hook)) {
+      return hook.map((item) => this.wrapHook(item));
+    }
+
+    if (isPlainObject(hook) && typeof hook.fn === "function") {
+      return { ...hook, fn: wrapRequestHandler(hook.fn as Wrappable) };
+    }
+
+    return hook;
   }
 
+  // Wraps the known hooks in per-route option objects,
+  // e.g. `app.get("/", handler, { beforeHandle: fn })`
+  private wrapHookObject(obj: Record<string, unknown>) {
+    const result: Record<string, unknown> = { ...obj };
+    for (const key of Object.keys(result)) {
+      if (REQUEST_HOOKS.has(key)) {
+        result[key] = this.wrapHook(result[key]);
+      }
+    }
+    return result;
+  }
+
+  // add(method, path, handler, localHook, options)
   private wrapArgs(args: unknown[]) {
-    return args.map((arg) => {
-      if (isPlainObject(arg)) {
-        return this.wrapHookObject(arg);
+    return args.map((arg, index) => {
+      if (index === 2 && typeof arg === "function") {
+        return wrapRequestHandler(arg as Wrappable);
       }
 
-      if (typeof arg !== "function") {
-        return arg;
-      }
-
-      return wrapRequestHandler(
-        arg as Parameters<typeof wrapRequestHandler>[0]
-      );
-    });
-  }
-
-  private wrapOnArgs(args: unknown[]) {
-    return args.map((arg) => {
-      if (typeof arg === "function") {
-        return wrapRequestHandler(
-          arg as Parameters<typeof wrapRequestHandler>[0]
-        );
-      }
-
-      if (Array.isArray(arg)) {
-        return arg.map((item) => {
-          if (typeof item === "function") {
-            return wrapRequestHandler(
-              item as Parameters<typeof wrapRequestHandler>[0]
-            );
-          }
-          return item;
-        });
-      }
-
-      if (isPlainObject(arg)) {
+      if (index === 3 && isPlainObject(arg)) {
         return this.wrapHookObject(arg);
       }
 
       return arg;
     });
+  }
+
+  // on(type, handlers) or on(options, type, handlers)
+  private wrapOnArgs(args: unknown[]) {
+    const typeIndex = args.findIndex((arg) => typeof arg === "string");
+    if (typeIndex === -1 || !REQUEST_HOOKS.has(args[typeIndex] as string)) {
+      return args;
+    }
+
+    return args.map((arg, index) =>
+      index > typeIndex ? this.wrapHook(arg) : arg,
+    );
   }
 
   wrap(hooks: Hooks) {
@@ -124,7 +135,7 @@ export class Elysia implements Wrapper {
             operationKind: undefined,
             modifyArgs: (args) => this.wrapOnArgs(args),
           },
-        ]
+        ],
       );
   }
 }
