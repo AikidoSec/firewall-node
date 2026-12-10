@@ -4,6 +4,7 @@ import { Token } from "../agent/api/Token";
 import { setUser } from "../agent/context/user";
 import { Elysia as ElysiaInternal } from "./Elysia";
 import { HTTPServer } from "./HTTPServer";
+import { FileSystem } from "../sinks/FileSystem";
 import { getMajorNodeVersion } from "../helpers/getNodeVersion";
 import { getContext } from "../agent/Context";
 import { isLocalhostIP } from "../helpers/isLocalhostIP";
@@ -11,8 +12,11 @@ import { createTestAgent } from "../helpers/createTestAgent";
 import { elysiaHandler } from "../middleware/elysia";
 import { fetch } from "../helpers/fetch";
 import { FetchListsAPIForTesting } from "../agent/api/FetchListsAPIForTesting";
+import { SignalsAPIForTesting } from "../agent/signals/SignalsAPIForTesting";
 
+const signalsAPI = new SignalsAPIForTesting();
 const agent = createTestAgent({
+  signalsAPI,
   token: new Token("123"),
   api: new ReportingAPIForTesting({
     success: true,
@@ -55,7 +59,7 @@ const agent = createTestAgent({
     ],
   }),
 });
-agent.start([new ElysiaInternal(), new HTTPServer()]);
+agent.start([new ElysiaInternal(), new HTTPServer(), new FileSystem()]);
 
 const skip =
   getMajorNodeVersion() < 20 ? "Elysia does not support Node.js < 20" : false;
@@ -584,3 +588,91 @@ t.test("it works with app using another", opts, async (t) => {
 
   await _server?.stop();
 });
+
+t.test(
+  "it records errors and sends signals for 5xx responses",
+  opts,
+  async (t) => {
+    const { Elysia } = require("elysia") as typeof import("elysia");
+    const { node } = require("@elysia/node") as typeof import("@elysia/node");
+
+    const original = Object.assign(new Error("error-signals: identity"), {
+      code: "E_TEST",
+    });
+    const ownKeysBefore = Reflect.ownKeys(original);
+    let received: unknown;
+
+    const app = new Elysia({ adapter: node() })
+      .onError(({ error, path, set }) => {
+        if (path === "/error-signals/recovered") {
+          set.status = 200;
+          return "recovered";
+        }
+        received = error;
+      })
+      .get("/error-signals/handled-4xx", ({ status }) => {
+        throw status(400, "handled");
+      })
+      .get("/error-signals/recovered", () => {
+        throw new Error("error-signals: recovered");
+      })
+      .get("/error-signals/attack", async ({ query }) => {
+        require("fs").readdirSync((query as any).directory);
+        return "ok";
+      })
+      .get("/error-signals/throws", () => {
+        throw new Error("error-signals: thrown");
+      })
+      .get("/error-signals/async-rejects", async () => {
+        await Promise.resolve();
+        throw new Error("error-signals: async rejects");
+      })
+      .get("/error-signals/identity", () => {
+        throw original;
+      });
+
+    const _server = await new Promise<any>((resolve) =>
+      app.listen(PORT + 8, resolve)
+    );
+
+    const statusCodes: number[] = [];
+    for (const path of [
+      "/error-signals/handled-4xx",
+      "/error-signals/recovered",
+      "/error-signals/attack?directory=../../",
+      "/error-signals/throws",
+      "/error-signals/async-rejects",
+      "/error-signals/identity",
+    ]) {
+      const response = await fetch({
+        url: new URL(`http://127.0.0.1:${PORT + 8}${path}`),
+        method: "GET",
+        headers: {},
+        timeoutInMS: 2000,
+      });
+      statusCodes.push(response.statusCode);
+    }
+
+    t.same(statusCodes, [400, 200, 500, 500, 500, 500]);
+    t.equal(received, original);
+    t.same(original.code, "E_TEST");
+    t.same(Reflect.ownKeys(original), ownKeysBefore);
+
+    await _server?.stop();
+    await agent.shutdown(1000);
+
+    const signals = signalsAPI.getBatches().flatMap((batch) => batch.signals);
+
+    t.same(
+      signals.map((signal) => signal.metadata.message),
+      [
+        "error-signals: thrown",
+        "error-signals: async rejects",
+        "error-signals: identity",
+      ]
+    );
+    t.same(signals[0].request.route, "/error-signals/throws");
+    t.same(signals[0].request.method, "GET");
+    t.same(signals[0].request.source, "elysia");
+  }
+);
