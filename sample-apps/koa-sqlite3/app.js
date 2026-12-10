@@ -6,6 +6,7 @@ const { koaBody } = require("koa-body");
 const { getDB } = require("./db");
 const Aikido = require("@aikidosec/firewall/context");
 const Cats = require("./Cats");
+const { readdir } = require("node:fs");
 
 async function main() {
   const app = new Koa();
@@ -102,6 +103,24 @@ async function main() {
       ctx.type = "application/json";
       ctx.body = { error: "Failed to clear cats" };
     }
+  });
+
+  router.get("/error-signals/throws", async () => {
+    throw new Error("error-signals: thrown");
+  });
+
+  router.get("/error-signals/async-rejects", async () => {
+    await Promise.resolve();
+    throw new Error("error-signals: async rejects");
+  });
+
+  router.get("/error-signals/handled-400", async (ctx) => {
+    ctx.throw(400, "error-signals: handled 400");
+  });
+
+  router.get("/error-signals/attack", async (ctx) => {
+    await new Promise((resolve) => readdir(ctx.query.directory, resolve));
+    ctx.body = "ok";
   });
 
   app.use(router.routes());
