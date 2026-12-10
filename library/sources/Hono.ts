@@ -16,7 +16,19 @@ const METHODS = [
   "all",
   "on",
   "use",
+  "notFound",
 ] as const;
+
+function isHonoInstance(
+  instance: unknown
+): instance is { notFound: (...args: unknown[]) => unknown } {
+  return (
+    typeof instance === "object" &&
+    instance !== null &&
+    "notFound" in instance &&
+    typeof instance.notFound === "function"
+  );
+}
 
 export class Hono implements Wrapper {
   // Wrap all the functions passed to hono.METHOD(...)
@@ -63,6 +75,21 @@ export class Hono implements Wrapper {
           "dist/cjs/hono-base.js", // CJS
         ],
         [
+          {
+            nodeType: "MethodDefinition",
+            name: "constructor",
+            operationKind: undefined,
+            inspectArgs: (_args, _agent, instance) => {
+              if (isHonoInstance(instance)) {
+                wrapExport(
+                  instance,
+                  "notFound",
+                  { name: "hono", type: "external" },
+                  { kind: undefined, modifyArgs: this.wrapArgs }
+                );
+              }
+            },
+          },
           {
             nodeType: "MethodDefinition",
             name: "addRoute",
