@@ -861,6 +861,15 @@ export function createHonoTests(pkgName: string) {
       });
       const server3 = serve({ fetch: custom.fetch, port: 8782 });
 
+      const notFound = new Hono();
+      notFound.notFound((c) => {
+        if (c.req.path === "/error-signals/not-found-throws") {
+          throw new Error("error-signals: not found handler");
+        }
+        return c.text(`not found context: ${getContext()?.url ?? "none"}`, 404);
+      });
+      const server4 = serve({ fetch: notFound.fetch, port: 8783 });
+
       try {
         const statusCodes = [
           await get(8780, "/error-signals/handled-4xx"),
@@ -874,6 +883,17 @@ export function createHonoTests(pkgName: string) {
         statusCodes.push(await get(8781, "/error-signals/single"));
 
         t.same(statusCodes, [400, 200, 500, 500, 500, 500, 500]);
+
+        // The notFound handler runs with context
+        const notFoundResponse = await globalThis.fetch(
+          "http://127.0.0.1:8783/missing"
+        );
+        t.same(notFoundResponse.status, 404);
+        t.same(
+          await notFoundResponse.text(),
+          "not found context: http://127.0.0.1:8783/missing"
+        );
+        t.same(await get(8783, "/error-signals/not-found-throws"), 500);
         t.equal(errorIdentity.received, errorIdentity.original);
         t.same(errorIdentity.original.code, "E_TEST");
 
@@ -890,6 +910,7 @@ export function createHonoTests(pkgName: string) {
             "error-signals: async rejects",
             "error-signals: identity",
             "error-signals: single handler",
+            "error-signals: not found handler",
           ]
         );
         t.same(signals[0].request.ipAddress, "1.2.3.4");
@@ -899,6 +920,7 @@ export function createHonoTests(pkgName: string) {
         server1.close();
         server2.close();
         server3.close();
+        server4.close();
       }
     }
   );
