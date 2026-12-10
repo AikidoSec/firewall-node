@@ -13,7 +13,7 @@ import type {
 
 const agentOptions: AgentOptions = {
   keepAlive: true,
-  timeout: 5000,
+  timeout: 10 * 1000,
   proxyEnv: (globalAgent as { options?: AgentOptions }).options?.proxyEnv,
 };
 const httpAgent = new HTTPAgent(agentOptions);
