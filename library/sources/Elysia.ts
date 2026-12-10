@@ -2,10 +2,31 @@ import { Hooks } from "../agent/hooks/Hooks";
 import { Wrapper } from "../agent/Wrapper";
 import { wrapRequestHandler } from "./elysia/wrapRequestHandler";
 import { wrapExport } from "../agent/hooks/wrapExport";
+import { isPlainObject } from "../helpers/isPlainObject";
 
 export class Elysia implements Wrapper {
+  // Wraps the hooks in per-route option objects,
+  // e.g. `app.get("/", handler, { beforeHandle: fn })`
+  private wrapHookObject(obj: Record<string, unknown>) {
+    for (const [key, value] of Object.entries(obj)) {
+      if (typeof value === "function") {
+        obj[key] = wrapRequestHandler(
+          value as Parameters<typeof wrapRequestHandler>[0]
+        );
+      } else if (Array.isArray(value)) {
+        obj[key] = this.wrapOnArgs(value);
+      }
+    }
+
+    return obj;
+  }
+
   private wrapArgs(args: unknown[]) {
     return args.map((arg) => {
+      if (isPlainObject(arg)) {
+        return this.wrapHookObject(arg);
+      }
+
       if (typeof arg !== "function") {
         return arg;
       }
@@ -33,6 +54,10 @@ export class Elysia implements Wrapper {
           }
           return item;
         });
+      }
+
+      if (isPlainObject(arg)) {
+        return this.wrapHookObject(arg);
       }
 
       return arg;

@@ -608,7 +608,9 @@ t.test(
           set.status = 200;
           return "recovered";
         }
-        received = error;
+        if (path === "/error-signals/identity") {
+          received = error;
+        }
       })
       .get("/error-signals/handled-4xx", ({ status }) => {
         throw status(400, "handled");
@@ -629,6 +631,18 @@ t.test(
       })
       .get("/error-signals/identity", () => {
         throw original;
+      })
+      .get("/error-signals/route-hook-before", () => "ok", {
+        beforeHandle: () => {
+          throw new Error("error-signals: route beforeHandle");
+        },
+      })
+      .get("/error-signals/route-hook-after", () => "ok", {
+        afterHandle: [
+          () => {
+            throw new Error("error-signals: route afterHandle");
+          },
+        ],
       });
 
     const _server = await new Promise<any>((resolve) =>
@@ -643,6 +657,8 @@ t.test(
       "/error-signals/throws",
       "/error-signals/async-rejects",
       "/error-signals/identity",
+      "/error-signals/route-hook-before",
+      "/error-signals/route-hook-after",
     ]) {
       const response = await fetch({
         url: new URL(`http://127.0.0.1:${PORT + 8}${path}`),
@@ -653,7 +669,7 @@ t.test(
       statusCodes.push(response.statusCode);
     }
 
-    t.same(statusCodes, [400, 200, 500, 500, 500, 500]);
+    t.same(statusCodes, [400, 200, 500, 500, 500, 500, 500, 500]);
     t.equal(received, original);
     t.same(original.code, "E_TEST");
     t.same(Reflect.ownKeys(original), ownKeysBefore);
@@ -669,6 +685,8 @@ t.test(
         "error-signals: thrown",
         "error-signals: async rejects",
         "error-signals: identity",
+        "error-signals: route beforeHandle",
+        "error-signals: route afterHandle",
       ]
     );
     t.same(signals[0].request.route, "/error-signals/throws");
