@@ -14,11 +14,15 @@ import { setUser } from "../agent/context/user";
 import { addExpressMiddleware } from "../middleware/express";
 import { isEsmUnitTest } from "../helpers/isEsmUnitTest";
 import { channel } from "node:diagnostics_channel";
+import { SignalsAPIForTesting } from "../agent/signals/SignalsAPIForTesting";
 
 // Async needed because `require(...)` is translated to `await import(..)` when running tests in ESM mode
 export async function createExpressTests(expressPackageName: string) {
+  const signalsAPI = new SignalsAPIForTesting();
+
   // Before require("express")
   const agent = startTestAgent({
+    signalsAPI,
     api: new ReportingAPIForTesting({
       success: true,
       endpoints: [
@@ -83,7 +87,28 @@ export async function createExpressTests(expressPackageName: string) {
     express = express.default;
   }
 
-  const { readFile, readdir } = require("fs") as typeof import("fs");
+  const { readFile, readdir, readdirSync } =
+    require("fs") as typeof import("fs");
+
+  const errorIdentity = {
+    original: Object.assign(new TypeError("original"), { code: "E_TEST" }),
+    frozen: Object.freeze(new Error("frozen")),
+    string: "thrown string",
+    received: new Map<string, unknown>(),
+  };
+
+  function describeError(error: Error) {
+    return {
+      name: error.name,
+      message: error.message,
+      stack: error.stack,
+      ownProperties: Object.getOwnPropertyNames(error),
+      ownSymbols: Object.getOwnPropertySymbols(error),
+      prototype: Object.getPrototypeOf(error),
+      frozen: Object.isFrozen(error),
+      extensible: Object.isExtensible(error),
+    };
+  }
 
   function getApp(userMiddleware = true) {
     const app = express();
@@ -321,6 +346,92 @@ export async function createExpressTests(expressPackageName: string) {
         res.send({ hello: "world" });
       });
     }
+
+    app.get("/error-identity/throws", () => {
+      throw errorIdentity.original;
+    });
+
+    app.get("/error-identity/next", (req, res, next) => {
+      next(errorIdentity.original);
+    });
+
+    app.get("/error-identity/frozen", () => {
+      throw errorIdentity.frozen;
+    });
+
+    app.get("/error-identity/string", () => {
+      throw errorIdentity.string;
+    });
+
+    app.use(
+      "/error-identity",
+      (error: unknown, req: Request, res: Response, next: NextFunction) => {
+        errorIdentity.received.set(req.originalUrl, error);
+        res.status(400).send("handled");
+      }
+    );
+
+    app.get("/error-signals/throws", () => {
+      throw new Error("error-signals: thrown");
+    });
+
+    app.get("/error-signals/next-error", (req, res, next) => {
+      next(new Error("error-signals: passed to next"));
+    });
+
+    app.get("/error-signals/handled-4xx", (req, res, next) => {
+      next(new Error("error-signals: handled 4xx"));
+    });
+
+    app.use(
+      "/error-signals/handled-4xx",
+      (error: Error, req: Request, res: Response, next: NextFunction) => {
+        res.status(400).send("bad request");
+      }
+    );
+
+    app.get("/error-signals/propagates", (req, res, next) => {
+      next(new Error("error-signals: propagates"));
+    });
+
+    app.use("/error-signals/propagates", (req, res, next) => next());
+
+    app.use(
+      "/error-signals/propagates",
+      (error: Error, req: Request, res: Response, next: NextFunction) =>
+        next(error)
+    );
+
+    app.get("/error-signals/route-skip", (req, res, next) => {
+      next("route");
+    });
+
+    app.get("/error-signals/route-skip", (req, res) => {
+      res.send("ok");
+    });
+
+    const signalsRouter = express.Router();
+    signalsRouter.use("/router-use", (req, res, next) => {
+      next(new Error("error-signals: router.use"));
+    });
+    signalsRouter.use(
+      (err: unknown, req: Request, res: Response, next: NextFunction) => {
+        res.status(500).send("handled by router");
+      }
+    );
+    app.use("/error-signals", signalsRouter);
+
+    if (!expressPackageName.endsWith("v4")) {
+      // Express 4 does not handle rejected promises
+      app.get("/error-signals/async-rejects", async () => {
+        throw new Error("error-signals: async rejects");
+      });
+    }
+
+    app.get("/error-signals/attack", (req, res) => {
+      readdirSync(req.query.directory as string);
+      res.send("ok");
+    });
 
     app.use((error: Error, req: Request, res: Response, next: NextFunction) => {
       res.status(500).send({ error: error.message });
@@ -1029,5 +1140,79 @@ export async function createExpressTests(expressPackageName: string) {
       route: "/array-middleware-inline/hello",
       routeParams: { id: "hello" },
     });
+  });
+
+  t.test("it does not modify errors that are re-thrown", async (t) => {
+    const before = describeError(errorIdentity.original);
+    const beforeFrozen = describeError(errorIdentity.frozen);
+
+    for (const path of ["throws", "next", "frozen", "string"]) {
+      const response = await request(getApp()).get(`/error-identity/${path}`);
+      t.same(response.statusCode, 400, path);
+    }
+
+    const received = errorIdentity.received;
+    t.equal(received.get("/error-identity/throws"), errorIdentity.original);
+    t.equal(received.get("/error-identity/next"), errorIdentity.original);
+    t.equal(received.get("/error-identity/frozen"), errorIdentity.frozen);
+    t.equal(received.get("/error-identity/string"), errorIdentity.string);
+
+    t.same(describeError(errorIdentity.original), before);
+    t.same(describeError(errorIdentity.frozen), beforeFrozen);
+    t.same(errorIdentity.original.code, "E_TEST");
+    t.same(Object.isFrozen(errorIdentity.frozen), true);
+  });
+
+  t.test("it only reports errors that result in a 5xx response", async (t) => {
+    const paths = [
+      "/error-signals/throws",
+      "/error-signals/next-error",
+      "/error-signals/handled-4xx",
+      "/error-signals/propagates",
+      "/error-signals/route-skip",
+      "/error-signals/attack?directory=../../",
+      "/error-signals/router-use",
+      ...(expressPackageName.endsWith("v4")
+        ? []
+        : ["/error-signals/async-rejects"]),
+    ];
+
+    const statusCodes = [];
+    for (const path of paths) {
+      const response = await request(getApp())
+        .get(path)
+        .set("X-Forwarded-For", "1.2.3.4");
+      statusCodes.push(response.statusCode);
+    }
+
+    t.same(
+      statusCodes,
+      expressPackageName.endsWith("v4")
+        ? [500, 500, 400, 500, 200, 500, 500]
+        : [500, 500, 400, 500, 200, 500, 500, 500]
+    );
+
+    await agent.shutdown(1000);
+
+    const signals = signalsAPI
+      .getBatches()
+      .flatMap((batch) => batch.signals)
+      .filter((signal) => signal.metadata.message?.startsWith("error-signals"));
+
+    t.same(
+      signals.map((signal) => signal.metadata.message),
+      [
+        "error-signals: thrown",
+        "error-signals: passed to next",
+        "error-signals: propagates",
+        "error-signals: router.use",
+        ...(expressPackageName.endsWith("v4")
+          ? []
+          : ["error-signals: async rejects"]),
+      ]
+    );
+    t.same(signals[0].request.ipAddress, "1.2.3.4");
+    t.same(signals[0].request.route, "/error-signals/throws");
+    t.same(signals[0].request.method, "GET");
   });
 }

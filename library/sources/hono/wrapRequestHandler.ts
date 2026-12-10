@@ -1,5 +1,6 @@
 import type { Handler, MiddlewareHandler } from "hono";
-import { runWithContext } from "../../agent/Context";
+import { getContext, runWithContext } from "../../agent/Context";
+import { recordError } from "../../agent/signals/recordError";
 import { contextFromRequest } from "./contextFromRequest";
 import { wrapRequestBodyParsing } from "./wrapRequestBodyParsing";
 
@@ -12,7 +13,12 @@ export function wrapRequestHandler(
     return await runWithContext(context, async () => {
       wrapRequestBodyParsing(c.req);
 
-      return await handler(c, next);
+      try {
+        return await handler(c, next);
+      } catch (error) {
+        recordError(getContext(), error);
+        throw error;
+      }
     });
   };
 }

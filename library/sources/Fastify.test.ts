@@ -14,6 +14,31 @@ import { getMajorNodeVersion } from "../helpers/getNodeVersion";
 import { addFastifyHook } from "../middleware/fastify";
 import { FetchListsAPIForTesting } from "../agent/api/FetchListsAPIForTesting";
 import { isEsmUnitTest } from "../helpers/isEsmUnitTest";
+import { SignalsAPIForTesting } from "../agent/signals/SignalsAPIForTesting";
+import { SidequestAPIForTesting } from "../agent/sidequest/SidequestAPIForTesting";
+
+const signalsAPI = new SignalsAPIForTesting();
+const errorIdentity = {
+  original: Object.assign(new Error("error-signals: identity"), {
+    code: "E_TEST",
+  }),
+  frozen: Object.freeze(
+    Object.assign(new Error("error-signals: frozen"), { code: "E_FROZEN" })
+  ),
+  received: new Map<string, unknown>(),
+};
+
+function describeError(error: Error) {
+  return {
+    name: error.name,
+    message: error.message,
+    stack: error.stack,
+    names: Reflect.ownKeys(error),
+    prototype: Object.getPrototypeOf(error),
+    frozen: Object.isFrozen(error),
+    extensible: Object.isExtensible(error),
+  };
+}
 
 const agent = new Agent(
   true,
@@ -61,7 +86,9 @@ const agent = new Agent(
   new Token("123"),
   undefined,
   false,
-  new FetchListsAPIForTesting()
+  new FetchListsAPIForTesting(),
+  new SidequestAPIForTesting(),
+  signalsAPI
 );
 agent.start([new Fastify(), new HTTPServer(), new FileSystem()]);
 setInstance(agent);
@@ -151,6 +178,58 @@ async function getApp(
 
   app.get("/rate-limited-2", (request, reply) => {
     reply.code(200).send("ok");
+  });
+
+  app.register(async (child) => {
+    child.setErrorHandler((error, request, reply) => {
+      errorIdentity.received.set(request.url, error);
+      reply.code(400).send("handled");
+    });
+    child.get("/error-identity/throws", () => {
+      throw errorIdentity.original;
+    });
+    child.get("/error-identity/frozen", () => {
+      throw errorIdentity.frozen;
+    });
+  });
+
+  app.get("/error-signals/throws", () => {
+    throw new Error("error-signals: thrown");
+  });
+
+  app.get("/error-signals/async-rejects", async () => {
+    throw new Error("error-signals: async rejects");
+  });
+
+  app.get(
+    "/error-signals/hook-error",
+    {
+      preHandler: (request, reply, done) => {
+        done(new Error("error-signals: hook error"));
+      },
+    },
+    () => "ok"
+  );
+
+  app.get("/error-signals/handled-4xx", () => {
+    throw Object.assign(new Error("error-signals: handled 4xx"), {
+      statusCode: 400,
+    });
+  });
+
+  app.get("/error-signals/attack", async (request) => {
+    // @ts-expect-error not typed here
+    require("fs").readdir(request.query.directory).unref();
+    return "ok";
+  });
+
+  app.register(async (child) => {
+    child.setErrorHandler((error, request, reply) => {
+      reply.code(200).send("recovered");
+    });
+    child.get("/error-signals/recovered", () => {
+      throw new Error("error-signals: recovered");
+    });
   });
 
   app.addHttpMethod("MKCOL");
@@ -600,3 +679,88 @@ t.test("it works with addHttpMethod", opts, async (t) => {
     cookies: {},
   });
 });
+
+t.test("it does not modify errors", opts, async (t) => {
+  const app = await getApp();
+  const before = describeError(errorIdentity.original);
+  const beforeFrozen = describeError(errorIdentity.frozen);
+
+  for (const path of ["throws", "frozen"]) {
+    const response = await app.inject({
+      method: "GET",
+      url: `/error-identity/${path}`,
+    });
+    t.same(response.statusCode, 400, path);
+  }
+
+  t.equal(
+    errorIdentity.received.get("/error-identity/throws"),
+    errorIdentity.original
+  );
+  t.equal(
+    errorIdentity.received.get("/error-identity/frozen"),
+    errorIdentity.frozen
+  );
+  t.same(describeError(errorIdentity.original), before);
+  t.same(describeError(errorIdentity.frozen), beforeFrozen);
+});
+
+t.test(
+  "it only reports errors that result in a 5xx response",
+  opts,
+  async (t) => {
+    const importTypes = ["default", "fastify", "defaultNamed"] as const;
+
+    // Requests that must not produce signals first
+    const paths = [
+      "/error-signals/handled-4xx",
+      "/error-signals/recovered",
+      "/error-signals/attack?directory=../../",
+      "/error-signals/throws",
+      "/error-signals/async-rejects",
+      "/error-signals/hook-error",
+    ];
+
+    for (const importType of importTypes) {
+      const app = await getApp(importType);
+      await app.listen({ port: 0, host: "127.0.0.1" });
+      const address = app.server.address();
+      if (!address || typeof address === "string") {
+        throw new Error("Expected a port");
+      }
+
+      const statusCodes = [];
+      for (const path of paths) {
+        const response = await fetch(
+          `http://127.0.0.1:${address.port}${path}`,
+          { headers: { "X-Forwarded-For": "1.2.3.4" } }
+        );
+        await response.text();
+        statusCodes.push(response.status);
+      }
+      await app.close();
+
+      t.same(statusCodes, [400, 200, 500, 500, 500, 500], importType);
+    }
+
+    await agent.shutdown(1000);
+
+    const signals = signalsAPI
+      .getBatches()
+      .flatMap((batch) => batch.signals)
+      .filter((signal) => signal.metadata.message?.startsWith("error-signals"));
+
+    // One set of signals per import type
+    t.same(
+      signals.map((signal) => signal.metadata.message),
+      importTypes.flatMap(() => [
+        "error-signals: thrown",
+        "error-signals: async rejects",
+        "error-signals: hook error",
+      ])
+    );
+    t.same(signals[0].request.ipAddress, "1.2.3.4");
+    t.same(signals[0].request.route, "/error-signals/throws");
+    t.same(signals[0].request.method, "GET");
+  }
+);

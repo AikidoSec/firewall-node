@@ -45,6 +45,11 @@ import { isFeatureEnabled } from "../helpers/featureFlags";
 import { Sidequest } from "./sidequest/Sidequest";
 import type { SidequestAPI } from "./sidequest/SidequestAPI";
 import { SidequestAPINodeHTTP } from "./sidequest/SidequestAPINodeHTTP";
+import type { SignalsAgentInfo } from "./signals/Signal";
+import type { SignalsAPI } from "./signals/SignalsAPI";
+import { SignalsAPINodeHTTP } from "./signals/SignalsAPINodeHTTP";
+import { SignalQueue } from "./signals/SignalQueue";
+import { buildErrorSignal } from "./signals/buildErrorSignal";
 
 type WrappedPackage = { version: string; supported: boolean };
 
@@ -73,6 +78,7 @@ export class Agent {
   private pendingEvents = new PendingEvents();
   private idorProtectionConfig: IdorProtectionConfig | undefined = undefined;
   private sidequest: Sidequest | undefined = undefined;
+  private signals: SignalQueue | undefined = undefined;
   public firewallListsUpdate = Promise.resolve();
 
   constructor(
@@ -83,10 +89,17 @@ export class Agent {
     private readonly serverless: string | undefined,
     private readonly newInstrumentation: boolean = false,
     private readonly fetchListsAPI: FetchListsAPI,
-    private readonly sidequestAPI: SidequestAPI = new SidequestAPINodeHTTP()
+    private readonly sidequestAPI: SidequestAPI = new SidequestAPINodeHTTP(),
+    private readonly signalsAPI: SignalsAPI = new SignalsAPINodeHTTP()
   ) {
     if (typeof this.serverless === "string" && this.serverless.length === 0) {
       throw new Error("Serverless cannot be an empty string");
+    }
+
+    if (this.token) {
+      this.signals = new SignalQueue(this.token, this.logger, signalsAPI, () =>
+        this.getSignalsAgentInfo()
+      );
     }
 
     if (isNewInstrumentationUnitTest()) {
@@ -511,6 +524,18 @@ export class Agent {
     });
   }
 
+  private getSignalsAgentInfo(): SignalsAgentInfo {
+    return {
+      dryMode: !this.block,
+      /* c8 ignore next */
+      hostname: getInstanceHostname(),
+      version: getAgentVersion(),
+      library: "firewall-node",
+      /* c8 ignore next */
+      ipAddress: ip() || "",
+    };
+  }
+
   private getAgentInfo(): AgentInfo {
     return {
       dryMode: !this.block,
@@ -594,6 +619,7 @@ export class Agent {
 
     this.onStart()
       .then(() => {
+        this.signals?.start();
         this.startHeartbeats();
         this.startPollingForConfigChanges();
       })
@@ -824,9 +850,27 @@ export class Agent {
     this.pendingEvents.onAPICall(promise);
   }
 
+  onErrorSignal(error: unknown, context: Context | undefined) {
+    if (!this.signals || !context) {
+      return;
+    }
+
+    if (this.serviceConfig.isBypassedRequest(context)) {
+      return;
+    }
+
+    const signal = buildErrorSignal(error, context);
+    if (signal) {
+      this.signals.add(signal);
+    }
+  }
+
   public async shutdown(timeoutInMS = 1000): Promise<void> {
     this.logger.log("Shutting down agent...");
     this.sidequest?.stop();
-    await this.flushStats(timeoutInMS);
+    await Promise.all([
+      this.flushStats(timeoutInMS),
+      this.signals?.shutdown(timeoutInMS),
+    ]);
   }
 }

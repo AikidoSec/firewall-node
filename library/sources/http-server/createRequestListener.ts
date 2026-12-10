@@ -189,6 +189,10 @@ function onFinishRequestHandler(
     return;
   }
 
+  if (context.error && res.statusCode >= 500) {
+    agent.onErrorSignal(context.error.value, context);
+  }
+
   if (context.route && context.method) {
     const shouldDiscover = shouldDiscoverRoute({
       statusCode: res.statusCode,

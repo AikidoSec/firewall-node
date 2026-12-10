@@ -13,6 +13,7 @@ import { realtimeConfig } from "./src/handlers/realtimeConfig.ts";
 import { stream, disconnectStreams } from "./src/handlers/stream.ts";
 import { deleteApp } from "./src/handlers/deleteApp.ts";
 import { registerSidequest } from "./src/handlers/sidequest.ts";
+import { captureSignals, listSignals } from "./src/handlers/signals.ts";
 
 const app = express();
 app.set("trust proxy", false);
@@ -32,6 +33,9 @@ app.post("/api/runtime/stream/disconnect", checkToken, disconnectStreams);
 
 app.get("/api/runtime/events", checkToken, listEvents);
 app.post("/api/runtime/events", checkToken, captureEvent);
+
+app.get("/api/runtime/signals", checkToken, listSignals);
+app.post("/api/runtime/signals", checkToken, captureSignals);
 
 app.get("/api/runtime/firewall/lists", checkToken, lists);
 app.post("/api/runtime/firewall/lists", checkToken, updateIPLists);

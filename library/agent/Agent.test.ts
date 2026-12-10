@@ -21,6 +21,7 @@ import { setTimeout } from "node:timers/promises";
 import { FetchListsAPIForTesting } from "./api/FetchListsAPIForTesting";
 import { colorText } from "../helpers/colorText";
 import { shutdown } from "./shutdown";
+import { SignalsAPIForTesting } from "./signals/SignalsAPIForTesting";
 
 t.beforeEach(() => {
   delete process.env.AIKIDO_INSTANCE_NAME;
@@ -1752,4 +1753,72 @@ t.test("it sends heartbeat when shutdown is called", async () => {
   ]);
 
   clock.uninstall();
+});
+
+const signalTestContext: Context = {
+  url: "http://localhost/",
+  method: "GET",
+  query: {},
+  headers: {},
+  routeParams: {},
+  remoteAddress: "1.2.3.4",
+  body: undefined,
+  cookies: {},
+  source: "express",
+  route: "/",
+};
+
+t.test("it queues error signals and flushes on shutdown", async (t) => {
+  const signalsAPI = new SignalsAPIForTesting();
+  const agent = createTestAgent({ token: new Token("123"), signalsAPI });
+
+  agent.onErrorSignal(new Error("test"), signalTestContext);
+  await agent.shutdown(1000);
+
+  const batches = signalsAPI.getBatches();
+  t.same(batches.length, 1);
+  t.same(batches[0].agent.library, "firewall-node");
+  t.same(batches[0].signals.length, 1);
+  t.same(batches[0].signals[0].type, "error");
+  t.same(batches[0].signals[0].metadata.message, "test");
+});
+
+t.test("it ignores errors without a token", async (t) => {
+  const signalsAPI = new SignalsAPIForTesting();
+  const agent = createTestAgent({ signalsAPI });
+
+  agent.onErrorSignal(new Error("test"), signalTestContext);
+  await agent.shutdown(1000);
+
+  t.same(signalsAPI.getBatches(), []);
+});
+
+t.test("it ignores errors without a context or IP address", async (t) => {
+  const signalsAPI = new SignalsAPIForTesting();
+  const agent = createTestAgent({ token: new Token("123"), signalsAPI });
+
+  agent.onErrorSignal(new Error("test"), undefined);
+  agent.onErrorSignal(new Error("test"), {
+    ...signalTestContext,
+    remoteAddress: undefined,
+  });
+  await agent.shutdown(1000);
+
+  t.same(signalsAPI.getBatches(), []);
+});
+
+t.test("it ignores bypassed IPs and requests", async (t) => {
+  const signalsAPI = new SignalsAPIForTesting();
+  const agent = createTestAgent({ token: new Token("123"), signalsAPI });
+  agent.getConfig().updateConfig([], 0, [], ["1.2.3.4"]);
+
+  agent.onErrorSignal(new Error("test"), signalTestContext);
+  agent.onErrorSignal(new Error("test"), {
+    ...signalTestContext,
+    remoteAddress: "5.6.7.8",
+    bypassRequest: true,
+  });
+  await agent.shutdown(1000);
+
+  t.same(signalsAPI.getBatches(), []);
 });

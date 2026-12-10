@@ -13,9 +13,20 @@ import * as fetch from "../helpers/fetch";
 import { setRateLimitGroup } from "../ratelimiting/group";
 import { FetchListsAPIForTesting } from "../agent/api/FetchListsAPIForTesting";
 import { startTestAgent } from "../helpers/startTestAgent";
+import { FileSystem } from "../sinks/FileSystem";
+import { SignalsAPIForTesting } from "../agent/signals/SignalsAPIForTesting";
 
 export function createHonoTests(pkgName: string) {
+  const signalsAPI = new SignalsAPIForTesting();
+  const errorIdentity = {
+    original: Object.assign(new Error("error-signals: identity"), {
+      code: "E_TEST",
+    }),
+    received: undefined as unknown,
+  };
+
   const agent = startTestAgent({
+    signalsAPI,
     token: new Token("123"),
     api: new ReportingAPIForTesting({
       success: true,
@@ -81,7 +92,7 @@ export function createHonoTests(pkgName: string) {
         },
       ],
     }),
-    wrappers: [new HonoInternal(), new HTTPServer()],
+    wrappers: [new HonoInternal(), new HTTPServer(), new FileSystem()],
     rewrite: {
       hono: pkgName,
     },
@@ -99,6 +110,10 @@ export function createHonoTests(pkgName: string) {
       require(
         `${pkgName}/context-storage`
       ) as typeof import("hono/context-storage");
+
+    const { HTTPException } = require(
+      `${pkgName}/http-exception`
+    ) as typeof import("hono/http-exception");
 
     const app = new Hono<Env>();
 
@@ -177,6 +192,23 @@ export function createHonoTests(pkgName: string) {
 
     app.query("/query/:key", (c) => {
       return c.json(getContext());
+    });
+
+    app.get("/error-signals/throws", () => {
+      throw new Error("error-signals: thrown");
+    });
+
+    app.get("/error-signals/async-rejects", async () => {
+      throw new Error("error-signals: async rejects");
+    });
+
+    app.get("/error-signals/handled-4xx", () => {
+      throw new HTTPException(400, { message: "error-signals: handled 4xx" });
+    });
+
+    app.get("/error-signals/attack", async (c) => {
+      require("fs").readdir(c.req.query("directory")).unref();
+      return c.text("ok");
     });
 
     return app;
@@ -787,4 +819,87 @@ export function createHonoTests(pkgName: string) {
       routeParams: { key: "testkey" },
     });
   });
+
+  t.test(
+    "it only reports errors that result in a 5xx response",
+    opts,
+    async (t) => {
+      const { serve } =
+        require("@hono/node-server") as typeof import("@hono/node-server");
+      const { Hono } = require(pkgName) as typeof import("hono");
+
+      async function get(port: number, path: string) {
+        const response = await globalThis.fetch(
+          `http://127.0.0.1:${port}${path}`,
+          { headers: { "X-Forwarded-For": "1.2.3.4" } }
+        );
+        await response.text();
+        return response.status;
+      }
+
+      const server1 = serve({ fetch: (await getApp()).fetch, port: 8780 });
+
+      const single = new Hono();
+      single.get("/error-signals/single", () => {
+        throw new Error("error-signals: single handler");
+      });
+      const server2 = serve({ fetch: single.fetch, port: 8781 });
+
+      const custom = new Hono();
+      custom.onError((error, c) => {
+        errorIdentity.received = error;
+        return error.message.includes("recovered")
+          ? c.text("recovered")
+          : c.text("custom", 500);
+      });
+      custom.use(async (c, next) => next());
+      custom.get("/error-signals/recovered", () => {
+        throw new Error("error-signals: recovered");
+      });
+      custom.get("/error-signals/identity", () => {
+        throw errorIdentity.original;
+      });
+      const server3 = serve({ fetch: custom.fetch, port: 8782 });
+
+      try {
+        const statusCodes = [
+          await get(8780, "/error-signals/handled-4xx"),
+          await get(8782, "/error-signals/recovered"),
+          await get(8780, "/error-signals/attack?directory=../../"),
+          await get(8780, "/error-signals/throws"),
+          await get(8780, "/error-signals/async-rejects"),
+          await get(8782, "/error-signals/identity"),
+        ];
+
+        statusCodes.push(await get(8781, "/error-signals/single"));
+
+        t.same(statusCodes, [400, 200, 500, 500, 500, 500, 500]);
+        t.equal(errorIdentity.received, errorIdentity.original);
+        t.same(errorIdentity.original.code, "E_TEST");
+
+        await agent.shutdown(1000);
+
+        const signals = signalsAPI
+          .getBatches()
+          .flatMap((batch) => batch.signals);
+
+        t.same(
+          signals.map((signal) => signal.metadata.message),
+          [
+            "error-signals: thrown",
+            "error-signals: async rejects",
+            "error-signals: identity",
+            "error-signals: single handler",
+          ]
+        );
+        t.same(signals[0].request.ipAddress, "1.2.3.4");
+        t.same(signals[0].request.route, "/error-signals/throws");
+        t.same(signals[0].request.method, "GET");
+      } finally {
+        server1.close();
+        server2.close();
+        server3.close();
+      }
+    }
+  );
 }

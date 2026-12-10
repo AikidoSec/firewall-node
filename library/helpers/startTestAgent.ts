@@ -6,6 +6,7 @@ import type { Logger } from "../agent/logger/Logger";
 import { Wrapper } from "../agent/Wrapper";
 import { createTestAgent } from "./createTestAgent";
 import type { FetchListsAPI } from "../agent/api/FetchListsAPI";
+import type { SignalsAPI } from "../agent/signals/SignalsAPI";
 
 type PackageName = string;
 type AliasToRequire = string;
@@ -22,6 +23,7 @@ export function startTestAgent(opts: {
   wrappers: Wrapper[];
   rewrite: Record<PackageName, AliasToRequire>;
   fetchListsAPI?: FetchListsAPI;
+  signalsAPI?: SignalsAPI;
 }) {
   const agent = createTestAgent(opts);
 
