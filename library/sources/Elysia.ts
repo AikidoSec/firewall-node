@@ -71,7 +71,7 @@ export class Elysia implements Wrapper {
     }
 
     return args.map((arg, index) =>
-      index > typeIndex ? this.wrapHook(arg) : arg,
+      index > typeIndex ? this.wrapHook(arg) : arg
     );
   }
 
@@ -135,7 +135,7 @@ export class Elysia implements Wrapper {
             operationKind: undefined,
             modifyArgs: (args) => this.wrapOnArgs(args),
           },
-        ],
+        ]
       );
   }
 }
