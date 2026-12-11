@@ -185,7 +185,6 @@ async function copyFiles(processedBundlerOpts: ProcessedBundlerOptions) {
   const zenLibDir = findZenLibPath();
 
   // Copy the entire module (ESM and CJS), on every build end
-  // noopengrep
   await cp(zenLibDir, join(outDir, "node_modules", "@aikidosec", "firewall"), {
     recursive: true,
   });

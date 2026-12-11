@@ -53,7 +53,6 @@ async function onLoad(
   state: BuildState,
   args: OnLoadArgs
 ): Promise<OnLoadResult | undefined> {
-  // noopengrep
   const fileContent = await readFile(args.path, "utf-8");
 
   const result = transform(state, fileContent, args.path);
