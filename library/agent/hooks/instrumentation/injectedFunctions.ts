@@ -4,8 +4,6 @@ import { bindContext, getContext } from "../../Context";
 import { inspectArgs } from "../wrapExport";
 import { getFileCallbackInfo, getFunctionCallbackInfo } from "./instructions";
 
-let loggedWrongAgentVersion = false;
-
 export function __instrumentInspectArgs(
   id: string,
   args: IArguments | unknown[],
@@ -182,17 +180,8 @@ export function __instrumentPackageLoaded(
 
   const currentAgentVersion = getAgentVersion();
   if (currentAgentVersion && agentVersion !== currentAgentVersion) {
-    logWrongAgentVersionOnce();
+    throw new Error(
+      "Aikido: A different version of the Aikido agent was used during bundling than the one running in the application. Please ensure that the same version is used."
+    );
   }
-}
-
-function logWrongAgentVersionOnce() {
-  if (loggedWrongAgentVersion) {
-    return;
-  }
-  // oxlint-disable-next-line no-console
-  console.warn(
-    "Aikido: Warning: A different version of the Aikido agent was used during bundling than the one running in the application. This may lead to unexpected behavior. Please ensure that the same version is used."
-  );
-  loggedWrongAgentVersion = true;
 }

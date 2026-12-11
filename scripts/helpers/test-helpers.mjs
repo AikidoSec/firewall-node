@@ -1,9 +1,6 @@
 import assert from "node:assert";
 import * as runner from "node:test";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 
 export { assert };
 const currentTest = new AsyncLocalStorage();
@@ -247,14 +244,24 @@ export function resolves(...args) {
   return promise;
 }
 
+// Not imported statically, otherwise Zen's hooks can't instrument them in ESM tests
+function getBuiltins() {
+  return {
+    fs: process.getBuiltinModule("node:fs"),
+    os: process.getBuiltinModule("node:os"),
+    path: process.getBuiltinModule("node:path"),
+  };
+}
+
 function writeFixtures(dir, fixtures) {
+  const { fs, path } = getBuiltins();
   for (const [name, content] of Object.entries(fixtures)) {
-    const target = join(dir, name);
+    const target = path.join(dir, name);
     if (typeof content === "string" || content instanceof Uint8Array) {
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(target, content);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(target, content);
     } else if (content && typeof content === "object") {
-      mkdirSync(target, { recursive: true });
+      fs.mkdirSync(target, { recursive: true });
       writeFixtures(target, content);
     } else {
       throw new TypeError(`Unsupported testdir fixture for ${name}`);
@@ -267,8 +274,9 @@ function writeFixtures(dir, fixtures) {
  * (synchronously) with the given files and removes it after the test.
  */
 export function testdir(fixtures = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "zen-test-"));
+  const { fs, os, path } = getBuiltins();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "zen-test-"));
   writeFixtures(dir, fixtures);
-  teardown(() => rmSync(dir, { recursive: true, force: true }));
+  teardown(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 }

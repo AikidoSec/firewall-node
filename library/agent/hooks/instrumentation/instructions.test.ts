@@ -22,19 +22,8 @@ import {
 import { createTestAgent } from "../../../helpers/createTestAgent";
 import { wrapBuiltinExports } from "./wrapBuiltinExports";
 import { Agent } from "../../Agent";
-import { wrap } from "../../../helpers/wrap";
 import { getInstance } from "../../AgentSingleton";
 import { Hooks } from "../Hooks";
-
-const consoleWarnings: string[] = [];
-
-wrap(console, "warn", (originalLog) => {
-  return function wrappedLog(...args: unknown[]) {
-    consoleWarnings.push(args.join(" "));
-    // @ts-expect-error Ignore type of this
-    return originalLog.apply(this, args);
-  };
-});
 
 t.test("it works", async (t) => {
   let pkgInspectArgsCalled = false;
@@ -591,19 +580,12 @@ t.test("addFileInstrumentation checks path", async (t) => {
 });
 
 t.test("instrumentPackageLoaded works", async (t) => {
-  // Clear any previous warnings
-  consoleWarnings.length = 0;
-
   __instrumentPackageLoaded("foo", "1.0.0", "0.0.0");
 
-  t.same(consoleWarnings, []);
-
   // Wrong agent version
-  __instrumentPackageLoaded("bar", "2.0.0", "99.0.0");
-  t.equal(consoleWarnings.length, 1);
-  t.match(
-    consoleWarnings[0],
-    "Aikido: Warning: A different version of the Aikido agent was used during bundling than the one running in the application. This may lead to unexpected behavior. Please ensure that the same version is used."
+  t.throws(
+    () => __instrumentPackageLoaded("bar", "2.0.0", "99.0.0"),
+    /A different version of the Aikido agent was used during bundling/
   );
 
   // @ts-expect-error Accessing private TS property

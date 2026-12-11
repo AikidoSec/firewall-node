@@ -87,7 +87,7 @@ entrypoints.forEach((entrypoint) => {
           t.match(stderr, /Zen has blocked an SQL injection/);
           t.notMatch(
             stderr,
-            /Your app is bundled without the Zen bundler plugin/
+            /Your app is bundled without[\s│]+the Zen bundler plugin/
           );
           t.notMatch(stderr, /Zen is NOT protecting your application/);
         }
@@ -250,7 +250,7 @@ t.test("it prints warning before crashing if bundled", (t) => {
   });
 
   server.on("close", () => {
-    t.match(stderr, /Your app is bundled without the Zen bundler plugin/);
+    t.match(stderr, /Your app is bundled without[\s│]+the Zen bundler plugin/);
     t.match(stderr, /Zen is NOT protecting your application/);
     t.match(stderr, /ENOENT: no such file or directory/); // Can't load wasm
 
