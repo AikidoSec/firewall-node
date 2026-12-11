@@ -1,10 +1,12 @@
 ## Development Notes
 
-- You should always format code after making changes using `node --run format`
+- You should always format code after making changes using `node --run format` (run it from the repo root)
+- This repo uses oxfmt, not Prettier, so never run Prettier
 - When running an e2e test, cd into end2end and then use npx tap tests/<test file>.ts
 - Use nvm to switch node versions if needed (ESM instrumentation requires 24+)
 - When running unit tests, cd into library and then use npx tap sinks/<test file>.ts
 - To check for TypeScript errors and linting: `node --run lint`
+- This repo uses oxlint, not ESLint, so never run ESLint
 
 ## Old vs new instrumentation
 
