@@ -5,8 +5,14 @@ import { contextFromRequest } from "./contextFromRequest";
 
 type ElysiaHandler = (ctx: ElysiaContext, ...rest: unknown[]) => unknown;
 
+const zenWrappedSymbol = Symbol("zen.elysia.wrapped");
+
 export function wrapRequestHandler(handler: ElysiaHandler): ElysiaHandler {
-  return async function wrapped(
+  if ((handler as { [zenWrappedSymbol]?: boolean })[zenWrappedSymbol]) {
+    return handler;
+  }
+
+  const wrapped = async function wrapped(
     this: unknown,
     ctx: ElysiaContext,
     ...rest: unknown[]
@@ -22,4 +28,8 @@ export function wrapRequestHandler(handler: ElysiaHandler): ElysiaHandler {
       }
     });
   };
+
+  Object.defineProperty(wrapped, zenWrappedSymbol, { value: true });
+
+  return wrapped;
 }

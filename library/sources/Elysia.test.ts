@@ -744,3 +744,91 @@ t.test(
     t.same(signals[0].request.source, "elysia");
   }
 );
+
+t.test(
+  "it wraps handlers of routes added through a guard callback only once",
+  opts,
+  async (t) => {
+    const { Elysia } = require("elysia") as typeof import("elysia");
+    const { node } = require("@elysia/node") as typeof import("@elysia/node");
+
+    let reads = 0;
+
+    const app = new Elysia({ adapter: node() })
+      .onBeforeHandle((ctx) => {
+        let value = ctx.params;
+        Object.defineProperty(ctx, "params", {
+          configurable: true,
+          enumerable: true,
+          get() {
+            reads++;
+            return value;
+          },
+          set(newValue) {
+            value = newValue;
+          },
+        });
+      })
+      .guard({}, (app) => app.get("/guarded", () => "ok"));
+
+    const _server = await new Promise<any>((resolve) =>
+      app.listen(PORT + 10, resolve)
+    );
+
+    const response = await fetch({
+      url: new URL(`http://127.0.0.1:${PORT + 10}/guarded`),
+      method: "GET",
+      headers: {},
+      timeoutInMS: 2000,
+    });
+    t.same(response.statusCode, 200);
+    t.same(response.body, "ok");
+    t.same(reads, 1, "handler is wrapped once");
+
+    await _server?.stop();
+  }
+);
+
+t.test(
+  "it reports a thrown status(500) as an error signal",
+  opts,
+  async (t) => {
+    const { Elysia } = require("elysia") as typeof import("elysia");
+    const { node } = require("@elysia/node") as typeof import("@elysia/node");
+
+    const app = new Elysia({ adapter: node() }).get(
+      "/error-signals/status-500",
+      ({ status }) => {
+        throw status(500, "intentional");
+      }
+    );
+
+    const _server = await new Promise<any>((resolve) =>
+      app.listen(PORT + 11, resolve)
+    );
+
+    const response = await fetch({
+      url: new URL(`http://127.0.0.1:${PORT + 11}/error-signals/status-500`),
+      method: "GET",
+      headers: {},
+      timeoutInMS: 2000,
+    });
+    t.same(response.statusCode, 500);
+
+    await _server?.stop();
+    await agent.shutdown(1000);
+
+    const signals = signalsAPI
+      .getBatches()
+      .flatMap((batch) => batch.signals)
+      .filter((signal) => signal.request.route === "/error-signals/status-500");
+
+    t.same(signals.length, 1);
+    t.same(signals[0].type, "error");
+    t.same(signals[0].metadata, {
+      errorType: "ElysiaCustomStatusResponse",
+      message: "intentional",
+    });
+    t.same(signals[0].metadata.stackTrace, undefined);
+  }
+);
