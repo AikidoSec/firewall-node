@@ -190,17 +190,12 @@ function incrementStatsAndDiscoverAPISpec(
     return;
   }
 
-  const forceProtectionOff = agent
-    .getConfig()
-    .isForceProtectionOffRoute(agentContext);
-
   if (isGatewayEvent(event) && agentContext.route && agentContext.method) {
     if (isGatewayResponse(result)) {
       const shouldDiscover = shouldDiscoverRoute({
         statusCode: result.statusCode,
         method: agentContext.method,
         route: agentContext.route,
-        forceProtectionOff,
       });
 
       if (shouldDiscover) {
@@ -220,10 +215,7 @@ function incrementStatsAndDiscoverAPISpec(
     }
   }
 
-  if (
-    forceProtectionOff ||
-    agent.getConfig().isExcludedFromRequestCount(agentContext.route)
-  ) {
+  if (agent.getConfig().isExcludedFromRequestCount(agentContext.route)) {
     return;
   }
 

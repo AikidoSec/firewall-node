@@ -106,16 +106,11 @@ function incrementStatsAndDiscoverAPISpec(
     return;
   }
 
-  const forceProtectionOff = agent
-    .getConfig()
-    .isForceProtectionOffRoute(context);
-
   if (context.route && context.method && Number.isInteger(statusCode)) {
     const shouldDiscover = shouldDiscoverRoute({
       statusCode: statusCode,
       method: context.method,
       route: context.route,
-      forceProtectionOff,
     });
 
     if (shouldDiscover) {
@@ -134,10 +129,7 @@ function incrementStatsAndDiscoverAPISpec(
     }
   }
 
-  if (
-    forceProtectionOff ||
-    agent.getConfig().isExcludedFromRequestCount(context.route)
-  ) {
+  if (agent.getConfig().isExcludedFromRequestCount(context.route)) {
     return;
   }
 
