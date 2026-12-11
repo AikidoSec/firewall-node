@@ -303,3 +303,38 @@ t.test("it ignores module ids with a query", options, async (t) => {
   t.match(code, /console\.log/);
   t.notMatch(code, /__instrumentPackageLoaded/);
 });
+
+t.test("it keeps source maps intact for user code", options, async (t) => {
+  const dir = t.testdir({
+    "prices.mts": `export function getPrice(sku: string): number {\n  throw new Error("Unknown SKU " + sku);\n}\n`,
+    "app.mts": `import { Hono } from "hono";\nimport { getPrice } from "./prices.mjs";\nconst app = new Hono();\napp.get("/", (c) => c.text(String(getPrice("x"))));\nexport default app;\n`,
+  });
+  const { rolldown } = await import("rolldown");
+
+  const warnings: string[] = [];
+  const bundle = await rolldown({
+    platform: "node",
+    input: resolve(dir, "app.mts"),
+    cwd: resolve(__dirname, "../../../.."),
+    resolve: { alias: { "./prices.mjs": resolve(dir, "prices.mts") } },
+    onLog: (level, log) => {
+      if (level === "warn") {
+        warnings.push(log.code || log.message);
+      }
+    },
+    plugins: [zenRolldownPlugin({ copyFiles: false })],
+  });
+
+  const { output } = await bundle.generate({ format: "esm", sourcemap: true });
+  const chunk = output.find((o) => o.type === "chunk");
+  t.ok(chunk && chunk.type === "chunk");
+  if (!chunk || chunk.type !== "chunk") {
+    return;
+  }
+
+  t.notOk(warnings.includes("SOURCEMAP_BROKEN"), "no SOURCEMAP_BROKEN warning");
+  t.ok(
+    chunk.map?.sources.some((s) => s?.endsWith("prices.mts")),
+    "map contains the original TypeScript source"
+  );
+});

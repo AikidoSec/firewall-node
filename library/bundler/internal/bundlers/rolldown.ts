@@ -39,7 +39,19 @@ export function zenRolldownPlugin(
         id: fileMatchRegex,
       },
       handler(code, id) {
-        return transform(state, code, id);
+        const result = transform(state, code, id);
+
+        if (result.code === code) {
+          // Keep original source code and source map
+          return null;
+        }
+
+        return {
+          code: result.code,
+          // We don't generate source maps for instrumented code. An empty map
+          // tells the bundler we know about it
+          map: { mappings: "" },
+        };
       },
     },
     options: (rolldownOptions) => {
