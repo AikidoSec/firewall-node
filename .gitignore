@@ -17,6 +17,7 @@ node_modules
 
 # Built files
 build/
+/library/betterleaks/
 generated_docs
 
 # IDE's

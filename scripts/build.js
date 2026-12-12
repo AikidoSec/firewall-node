@@ -69,6 +69,13 @@ async function main() {
     cwd: libDir,
   });
 
+  const betterleaksDir = join(libDir, "betterleaks");
+  if (await fileExists(betterleaksDir)) {
+    await cp(betterleaksDir, join(buildDir, "betterleaks"), {
+      recursive: true,
+    });
+  }
+
   // Copy package.json to build directory without devDependencies
   const packageJson = JSON.parse(
     await readFile(join(rootDir, "library", "package.json"), "utf8")
