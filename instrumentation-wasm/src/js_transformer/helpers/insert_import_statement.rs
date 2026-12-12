@@ -16,6 +16,8 @@ const INSTRUMENT_INSPECT_ARGS_METHOD_NAME: &str = "__instrumentInspectArgs";
 const INSTRUMENT_MODIFY_ARGS_METHOD_NAME: &str = "__instrumentModifyArgs";
 const INSTRUMENT_MODIFY_RETURN_VALUE_METHOD_NAME: &str = "__instrumentModifyReturnValue";
 const INSTRUMENT_ACCESS_LOCAL_VARS_METHOD_NAME: &str = "__instrumentAccessLocalVariables";
+pub const INSTRUMENT_PACKAGE_WRAPPED_METHOD_NAME: &str = "__instrumentPackageWrapped";
+pub const INSTRUMENT_PACKAGE_LOADED_METHOD_NAME: &str = "__instrumentPackageLoaded";
 
 type ImportMethodPredicate = fn(&FunctionInstructions) -> bool;
 
@@ -51,6 +53,7 @@ pub fn insert_import_statement<'a>(
     builder: &'a AstBuilder,
     body: &mut OxcVec<'a, Statement<'a>>,
     file_instructions: &FileInstructions,
+    extra_methods: &[&'a str],
 ) {
     // Common JS require() statement
     if is_common_js(source_type, has_module_syntax) {
@@ -92,6 +95,17 @@ pub fn insert_import_statement<'a>(
                     INSTRUMENT_ACCESS_LOCAL_VARS_METHOD_NAME,
                     builder,
                 ),
+                true,
+                false,
+                builder,
+            ));
+        }
+
+        for method_name in extra_methods {
+            binding_properties.push(BindingProperty::new(
+                SPAN,
+                PropertyKey::new_static_identifier(SPAN, *method_name, builder),
+                BindingPattern::new_binding_identifier(SPAN, *method_name, builder),
                 true,
                 false,
                 builder,
@@ -157,6 +171,16 @@ pub fn insert_import_statement<'a>(
                 builder,
             ),
             BindingIdentifier::new(SPAN, INSTRUMENT_ACCESS_LOCAL_VARS_METHOD_NAME, builder),
+            ImportOrExportKind::Value,
+            builder,
+        ));
+    }
+
+    for method_name in extra_methods {
+        specifiers.push(ImportDeclarationSpecifier::new_import_specifier(
+            SPAN,
+            ModuleExportName::new_identifier_name(SPAN, *method_name, builder),
+            BindingIdentifier::new(SPAN, *method_name, builder),
             ImportOrExportKind::Value,
             builder,
         ));

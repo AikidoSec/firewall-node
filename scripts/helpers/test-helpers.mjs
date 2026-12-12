@@ -223,3 +223,60 @@ export function notMatch(actual, expected, message) {
 
   assert.fail(message || "Values are deeply equal");
 }
+
+export function resolves(...args) {
+  if (args.length === 0) {
+    throw new TypeError("resolves requires at least one argument");
+  }
+
+  let promise;
+  if (args[0] instanceof Promise) {
+    promise = args[0];
+  } else if (typeof args[0] === "function") {
+    promise = Promise.resolve().then(() => args[0]());
+  } else {
+    throw new TypeError(
+      "First argument to resolves must be a Promise or async function"
+    );
+  }
+
+  currentTest.getStore()?.pending.push(promise);
+  return promise;
+}
+
+// Not imported statically, otherwise Zen's hooks can't instrument them in ESM tests
+function getBuiltins() {
+  return {
+    fs: process.getBuiltinModule("node:fs"),
+    os: process.getBuiltinModule("node:os"),
+    path: process.getBuiltinModule("node:path"),
+  };
+}
+
+function writeFixtures(dir, fixtures) {
+  const { fs, path } = getBuiltins();
+  for (const [name, content] of Object.entries(fixtures)) {
+    const target = path.join(dir, name);
+    if (typeof content === "string" || content instanceof Uint8Array) {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(target, content);
+    } else if (content && typeof content === "object") {
+      fs.mkdirSync(target, { recursive: true });
+      writeFixtures(target, content);
+    } else {
+      throw new TypeError(`Unsupported testdir fixture for ${name}`);
+    }
+  }
+}
+
+/**
+ * Minimal replacement for tap's t.testdir(): creates a temp directory
+ * (synchronously) with the given files and removes it after the test.
+ */
+export function testdir(fixtures = {}) {
+  const { fs, os, path } = getBuiltins();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "zen-test-"));
+  writeFixtures(dir, fixtures);
+  teardown(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}

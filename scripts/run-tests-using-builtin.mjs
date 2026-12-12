@@ -82,7 +82,7 @@ if (!cjs) {
 await writeFile(join(outDir, "package.json"), "{}");
 
 const testFiles = glob(
-  "**/*.{ts,txt,pem,json,xml,js,mjs,prisma,toml,sql,zip}",
+  "**/*.{ts,txt,pem,json,xml,js,cjs,mjs,prisma,toml,sql,zip}",
   {
     cwd: libDir,
     exclude: ["**/node_modules/**", "**/.tap/**", "**/*.d.ts"],
@@ -110,6 +110,7 @@ for await (const entry of testFiles) {
       "json",
       "xml",
       "js",
+      "cjs",
       "mjs",
       "prisma",
       "toml",
@@ -325,6 +326,8 @@ for await (const entry of testFiles) {
             case "notMatch":
             case "pass":
             case "rejects":
+            case "resolves":
+            case "testdir":
             case "same":
               node.callee = {
                 type: "MemberExpression",
@@ -494,6 +497,7 @@ await execAsyncWithPipe(command, {
     AIKIDO_CI: "true",
     NODE_OPTIONS: "--disable-warning=ExperimentalWarning",
     ...process.env,
+    AIKIDO_BUILTIN_TEST_RUNNER: "true",
     AIKIDO_ESM_TEST: cjs ? "false" : "true",
     AIKIDO_TEST_NEW_INSTRUMENTATION: newInstrumentation ? "true" : "false",
   },

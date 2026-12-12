@@ -1,3 +1,4 @@
+import { getAgentVersion } from "../../../helpers/getAgentVersion";
 import { getInstance } from "../../AgentSingleton";
 import { bindContext, getContext } from "../../Context";
 import { inspectArgs } from "../wrapExport";
@@ -152,5 +153,35 @@ export function __instrumentAccessLocalVariables(
     if (error instanceof Error) {
       getInstance()?.onFailedToWrapModule(cbInfo.pkgName, error);
     }
+  }
+}
+
+export function __instrumentPackageWrapped(
+  pkgName: string,
+  pkgVersion: string
+): void {
+  const agent = getInstance();
+  if (!agent) {
+    return;
+  }
+
+  agent.onPackageWrapped(pkgName, {
+    version: pkgVersion,
+    supported: true,
+  });
+}
+
+export function __instrumentPackageLoaded(
+  pkgName: string,
+  pkgVersion: string,
+  agentVersion: string
+): void {
+  getInstance()?.onPackageRequired(pkgName, pkgVersion);
+
+  const currentAgentVersion = getAgentVersion();
+  if (currentAgentVersion && agentVersion !== currentAgentVersion) {
+    throw new Error(
+      "Aikido: A different version of the Aikido agent was used during bundling than the one running in the application. Please ensure that the same version is used."
+    );
   }
 }
