@@ -3,7 +3,11 @@ import { Readable } from "stream";
 import { Agent } from "../../agent/Agent";
 import { getMaxBodySize } from "../../helpers/getMaxBodySize";
 import { replaceRequestBody } from "./replaceRequestBody";
-import { type BusboyHeaders, Busboy } from "../../helpers/form-parsing";
+import {
+  type BusboyHeaders,
+  type BusboyInstance,
+  Busboy,
+} from "../../helpers/form-parsing";
 
 import { getBodyDataType } from "../../agent/api-discovery/getBodyDataType";
 import { tryParseJSON } from "../../helpers/tryParseJSON";
@@ -33,7 +37,7 @@ export async function readBodyStream(
   // Next.js fixed the same hang: https://github.com/vercel/next.js/pull/95607
   const stream = new Readable({ read() {} });
 
-  let busboy: Busboy | undefined = undefined;
+  let busboy: BusboyInstance | undefined = undefined;
 
   if (req.headers["content-type"] !== undefined) {
     const bodyType = getBodyDataType(req.headers);
