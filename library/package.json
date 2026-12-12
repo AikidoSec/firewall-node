@@ -130,7 +130,7 @@
     "mariadb-v3.5": "npm:mariadb@^3.5.1",
     "mistralai-v1": "npm:@mistralai/mistralai@^1.11.0",
     "mistralai-v2": "npm:@mistralai/mistralai@^2.1.2",
-    "mongodb": "^6.16.0",
+    "mongodb": "^7.10.0",
     "mongodb-v4": "npm:mongodb@^4.0.0",
     "mongodb-v5": "npm:mongodb@^5.0.0",
     "mongodb-v6": "npm:mongodb@^6.0.0",
