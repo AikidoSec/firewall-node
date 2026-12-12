@@ -400,6 +400,7 @@ export class Agent {
       this.logger.log("Heartbeat...");
       const stats = this.statistics.getStats();
       const aiStats = this.aiStatistics.getStats();
+      const aiToolStats = this.aiStatistics.getToolStats();
       const routes = this.routes.asArray();
       const outgoingDomains = this.hostnames.asArray();
       const users = this.users.asArray();
@@ -426,6 +427,7 @@ export class Agent {
             ipAddresses: stats.ipAddresses,
           },
           ai: aiStats,
+          aiTools: aiToolStats,
           packages,
           hostnames: outgoingDomains,
           routes: routes,

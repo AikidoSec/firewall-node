@@ -122,7 +122,15 @@ type Heartbeat = {
       input: number;
       output: number;
       total: number;
+      cacheRead: number;
+      cacheWrite: number;
     };
+  }[];
+  aiTools: {
+    provider: string;
+    model: string;
+    name: string;
+    calls: number;
   }[];
   packages: {
     name: string;

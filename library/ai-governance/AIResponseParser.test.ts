@@ -18,6 +18,7 @@ const expected = {
   outputTokens: 5,
   cacheReadTokens: 0,
   cacheWriteTokens: 0,
+  toolCalls: [],
 };
 const url = new URL("https://gateway.internal/v1/chat/completions");
 
