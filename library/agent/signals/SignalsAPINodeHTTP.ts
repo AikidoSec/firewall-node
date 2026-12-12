@@ -1,7 +1,9 @@
+import { createSafeObject } from "../../helpers/createSafeObject";
 import { fetch } from "../../helpers/fetch";
 import type { Token } from "../api/Token";
 import { getAPIURL } from "../getAPIURL";
 import { getCommonAgentHeaders } from "../getCommonAgentHeaders";
+import { redactErrorSignals } from "./redactErrorSignals";
 import type { SignalsBatch } from "./Signal";
 import type { SignalsAPI, SignalsAPIResponse } from "./SignalsAPI";
 
@@ -13,6 +15,7 @@ export class SignalsAPINodeHTTP implements SignalsAPI {
   ): Promise<SignalsAPIResponse> {
     let response;
     try {
+      const signals = await redactErrorSignals(batch.signals);
       response = await fetch({
         url: new URL(`${getAPIURL().toString()}api/runtime/signals`),
         method: "POST",
@@ -21,7 +24,7 @@ export class SignalsAPINodeHTTP implements SignalsAPI {
           "Content-Type": "application/json",
           Authorization: token.asString(),
         },
-        body: JSON.stringify(batch),
+        body: JSON.stringify(createSafeObject(batch, { signals })),
         timeoutInMS,
       });
     } catch (error: unknown) {

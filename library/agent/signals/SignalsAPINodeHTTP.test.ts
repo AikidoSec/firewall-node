@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 import * as t from "tap";
+import { createSafeObject } from "../../helpers/createSafeObject";
 import { Token } from "../api/Token";
 import type { SignalsBatch } from "./Signal";
 import { SignalsAPINodeHTTP } from "./SignalsAPINodeHTTP";
@@ -66,6 +67,32 @@ t.test("it posts the batch to the signals endpoint", async (t) => {
     "content-type": "application/json",
     "x-agent-library": "firewall-node",
   });
+});
+
+t.test("it redacts error fields before posting", async (t) => {
+  const requests = await setup(200);
+  const secret = "ghp_" + "aB3dE5fG7hI9jK1mN3pQ5rS7tU9vW1xY3zA5";
+  const signal = createSafeObject(batch.signals[0], {
+    metadata: {
+      errorType: `Custom ${secret}`,
+      message: `${"x".repeat(1000)} ${secret}`,
+      stackTrace: `Error: ${Buffer.from(secret).toString("base64")}\n    at handler (app.js:1:1)`,
+    },
+  });
+  const result = await new SignalsAPINodeHTTP().send(
+    new Token("123"),
+    { agent: batch.agent, signals: [signal] },
+    1000
+  );
+  t.same(result, { success: true });
+  t.same(requests.length, 1);
+  if (requests.length) {
+    t.same(JSON.parse(requests[0].body).signals[0].metadata, {
+      errorType: "Custom [REDACTED]",
+      message: `${"x".repeat(1000)} [REDACTED]`,
+      stackTrace: "Error: [REDACTED]\n    at handler (app.js:1:1)",
+    });
+  }
 });
 
 t.test("it maps status codes", async (t) => {
