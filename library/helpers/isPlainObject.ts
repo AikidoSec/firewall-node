@@ -1,3 +1,4 @@
+/* oxlint-disable zen/braced-if-exit */
 /**
  * Grabbed from https://github.com/jonschlinkert/is-plain-object
  */

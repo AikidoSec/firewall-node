@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/max-depth */
 import * as os from "os";
 
 /**

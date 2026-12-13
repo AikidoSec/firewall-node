@@ -74,6 +74,7 @@ export function runWithTenant<T>(tenantId: string | number, fn: () => T): T {
 
   const rawId = tenantId as unknown;
 
+  // oxlint-disable-next-line zen/simple-if-condition
   if (
     (typeof rawId !== "string" && typeof rawId !== "number") ||
     (typeof rawId === "string" && rawId.length === 0)

@@ -123,6 +123,7 @@ function parseBody(event: APIGatewayProxyEvent) {
   return tryParseJSON(event.body);
 }
 
+// oxlint-disable-next-line eslint/complexity
 export function getContextForGatewayEvent(
   event: APIGatewayProxyEvent
 ): Context | undefined {

@@ -251,6 +251,7 @@ t.test("it ignores inherited model and usage fields", async (t) => {
     }
     for (const path of paths) {
       const url = new URL(path, "https://gateway.internal");
+      // oxlint-disable-next-line eslint/no-nested-ternary
       const model = path.includes("gemini")
         ? "gemini-from-path"
         : path.includes("bedrock")

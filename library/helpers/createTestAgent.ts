@@ -16,6 +16,7 @@ import { wrap } from "./wrap";
 /**
  * Create a test agent for testing purposes
  */
+// oxlint-disable-next-line eslint/complexity
 export function createTestAgent(opts?: {
   block?: boolean;
   logger?: Logger;

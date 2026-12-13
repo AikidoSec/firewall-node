@@ -82,6 +82,7 @@ function wrapDNSLookupCallback(
   urlArg?: URL,
   callingLocationStackTrace?: Error
 ): Function {
+  // oxlint-disable-next-line eslint/complexity
   return function wrappedDNSLookupCallback(
     err: Error,
     addresses: string | LookupAddress[],

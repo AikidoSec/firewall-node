@@ -16,6 +16,7 @@ const requestBlockedChannel = channel("aikido.zen.request.blocked");
  * - Whether the IP address is allowed to access the current route (e.g. Admin panel)
  * - Whether the user agent is blocked by a user agent blocklist
  */
+// oxlint-disable-next-line eslint/complexity
 export function blockIPsAndBots(
   // This flag is used to determine whether the request has already been checked
   // We use a Symbol so that we don't accidentally overwrite any other properties on the response object

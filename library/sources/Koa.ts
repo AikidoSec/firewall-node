@@ -47,6 +47,7 @@ export class Koa implements Wrapper {
           const routesStack = router.stack ?? [];
           for (const pathLayer of routesStack) {
             const pathStack = pathLayer.stack;
+            // oxlint-disable-next-line eslint/max-depth
             for (let i = 0; i < pathStack.length; i++) {
               pathStack[i] = wrapMiddleware(pathStack[i] as Middleware);
             }

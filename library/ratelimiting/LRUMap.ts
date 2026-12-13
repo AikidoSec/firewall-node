@@ -160,6 +160,7 @@ export class LRUMap<K, V> {
     if (this.size === 1) {
       this.first = item;
     } else {
+      // oxlint-disable-next-line eslint/no-lonely-if
       if (this.last) this.last.next = item;
     }
 

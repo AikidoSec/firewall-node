@@ -10,6 +10,7 @@ t.test(
         ? "AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY not set"
         : undefined,
   },
+  // oxlint-disable-next-line eslint/complexity
   async (t) => {
     const agent = createTestAgent();
     agent.start([new AwsSDKVersion3Sink()]);

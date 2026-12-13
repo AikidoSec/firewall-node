@@ -5,6 +5,7 @@ const pattern =
  * Checks if the string is a date time according to RFC3339
  * https://datatracker.ietf.org/doc/html/rfc3339#section-5.6
  */
+// oxlint-disable-next-line eslint/complexity
 export default function isDateTimeString(str: string): boolean {
   if (str.length < 20 || str.length > 29) {
     return false;

@@ -12,6 +12,7 @@ t.test("has named and default exports", async (t) => {
   );
 
   for (const key of Object.keys(pkg)) {
+    // oxlint-disable-next-line zen/braced-if-exit
     if (key === "default") continue;
     t.same(
       pkg[key as keyof typeof pkg],

@@ -37,6 +37,7 @@ export function createMongoDBTests(
     route: "/posts/:id",
   };
 
+  // oxlint-disable-next-line eslint/complexity
   t.test("it inspects method calls and blocks if needed", async (t) => {
     startTestAgent({
       serverless: "lambda",

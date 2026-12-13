@@ -28,6 +28,7 @@ const port = 4131;
 
 const opts = {
   skip:
+    // oxlint-disable-next-line eslint/no-nested-ternary
     getMajorNodeVersion() <= 21
       ? "ESM support required"
       : getMajorNodeVersion() < 25 && isNewInstrumentationUnitTest()

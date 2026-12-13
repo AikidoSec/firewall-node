@@ -245,6 +245,7 @@ export class MongoDB implements Wrapper {
       }
     }
 
+    // oxlint-disable-next-line zen/simple-if-condition
     if (
       OPERATIONS_WITH_UPDATE_ARG.has(operation) &&
       args.length > 1 &&

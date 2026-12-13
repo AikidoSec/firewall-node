@@ -142,6 +142,7 @@ export function connectToSSE({
       const start = Date.now();
       const result = await connect({ token, onEvent, readTimeoutMs, logDebug });
 
+      // oxlint-disable-next-line zen/simple-if-condition
       if (
         result.outcome === "disconnected" &&
         (result.statusCode === 401 || result.statusCode === 403)

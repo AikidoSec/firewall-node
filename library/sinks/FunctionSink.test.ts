@@ -1,5 +1,6 @@
 /* oxlint-disable no-implied-eval */
 /* oxlint-disable no-eval */
+/* oxlint-disable eslint/no-sequences */
 import * as t from "tap";
 import { runWithContext, type Context } from "../agent/Context";
 import { createTestAgent } from "../helpers/createTestAgent";
