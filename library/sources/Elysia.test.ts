@@ -65,6 +65,7 @@ const PORT = 9871;
 let server: { stop(): void | Promise<void> };
 
 t.before(async () => {
+  // oxlint-disable-next-line zen/braced-if-exit
   if (skip) return;
 
   const { Elysia } = require("elysia") as typeof import("elysia");

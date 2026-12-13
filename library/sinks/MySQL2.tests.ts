@@ -1,3 +1,4 @@
+/* oxlint-disable zen/simple-if-condition */
 import * as t from "tap";
 import { getContext, runWithContext, type Context } from "../agent/Context";
 import { MySQL2 } from "./MySQL2";
@@ -359,6 +360,7 @@ export function createMySQL2Tests(versionPkgName: string) {
             const { index, error } = result.value;
             t.ok(error instanceof Error);
 
+            // oxlint-disable-next-line eslint/max-depth
             if (error instanceof Error) {
               t.same(
                 error.message,

@@ -344,6 +344,7 @@ t.test("IDOR protection for Postgres Pool (pg)", async (t) => {
         } else {
           t.ok(error instanceof Error, `Query ${index} should have an error`);
 
+          // oxlint-disable-next-line eslint/max-depth
           if (error instanceof Error) {
             t.match(
               error.message,

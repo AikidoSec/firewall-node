@@ -67,6 +67,7 @@ export function getPathsToPayload(
   const matches = new Matches(matchCount);
   const attackPayloadLowercase = attackPayload.toLowerCase();
 
+  // oxlint-disable-next-line eslint/complexity
   const traverse = (value: unknown, path: PathPart[] = [], depth = 0) => {
     if (matches.found() || depth > MAX_DEPTH) {
       return;

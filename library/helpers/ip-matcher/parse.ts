@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/max-depth, zen/braced-if-exit */
 // Based on https://github.com/demskie/netparser
 // MIT License - Copyright (c) 2019 alex
 

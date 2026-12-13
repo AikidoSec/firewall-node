@@ -1,3 +1,4 @@
+/* oxlint-disable eslint/max-depth */
 import type { PackageJson } from "type-fest";
 import type { ModulePathInfo } from "./getModuleInfoFromPath";
 import { resolve as resolveMaybeWrapped } from "path";
@@ -54,6 +55,7 @@ const allowedExportConditions = [
 /**
  * This function checks if the main package exported js file is the same as the passed file.
  */
+// oxlint-disable-next-line eslint/complexity
 function doesMainExportMatchFilename(
   exportsField: PackageJson["exports"],
   base: string,

@@ -41,6 +41,7 @@ export function summarizeSortedNetworks(sorted: Network[]): Network[] {
 
 export function parseBaseNetwork(s: string, strict?: boolean) {
   const net = new Network(s);
+  // oxlint-disable-next-line zen/braced-if-exit
   if (!net.isValid()) return null;
   if (!strict) {
     net.addr.applySubnetMask(net.cidr());

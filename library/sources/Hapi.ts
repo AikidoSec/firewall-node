@@ -13,6 +13,7 @@ import { wrapExport } from "../agent/hooks/wrapExport";
 
 export class Hapi implements Wrapper {
   private wrapRouteHandler(args: unknown[]) {
+    // oxlint-disable-next-line zen/simple-if-condition
     if (
       args.length < 1 ||
       (!isPlainObject(args[0]) && !Array.isArray(args[0]))

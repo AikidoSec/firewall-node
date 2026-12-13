@@ -4,6 +4,7 @@
 export async function load(url, context, nextLoad) {
   const result = await nextLoad(url, context);
 
+  // oxlint-disable-next-line zen/simple-if-condition
   if (result.format === "builtin" && (url === "node:fs" || url === "fs")) {
     return { ...result, source: "export const fake = true;" };
   }

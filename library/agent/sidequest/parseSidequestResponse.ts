@@ -48,6 +48,7 @@ function parseDecoy(data: Record<string, unknown>): Decoy | undefined {
   }
 
   const hasBody = typeof bodyBase64 === "string" && bodyBase64.length > 0;
+  // oxlint-disable-next-line zen/simple-if-condition
   if (hasBody && (status === 204 || status === 205 || status === 304)) {
     return undefined;
   }

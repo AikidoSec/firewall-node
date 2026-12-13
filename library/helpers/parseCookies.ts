@@ -1,3 +1,4 @@
+/* oxlint-disable zen/braced-if-exit */
 /**
  * Implementation based on https://github.com/jshttp/cookie
  * License: MIT

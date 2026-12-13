@@ -1,3 +1,4 @@
+/* oxlint-disable zen/braced-if-exit */
 // Based on https://github.com/demskie/netparser
 // MIT License - Copyright (c) 2019 alex
 
@@ -117,6 +118,7 @@ export class Address {
     return this;
   }
 
+  // oxlint-disable-next-line eslint/complexity
   public isBaseAddress(cidr: number) {
     if (!this.isValid() || cidr < 0 || cidr > this.arr.length * 8) return false;
     if (cidr === this.arr.length * 8) return true;

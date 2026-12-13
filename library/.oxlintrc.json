@@ -1,12 +1,22 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["oxc", "typescript", "unicorn", "node", "promise", "eslint"],
+  "jsPlugins": ["../oxlint-plugin-zen.mjs"],
   "env": {
     "browser": false,
     "node": true
   },
   "settings": {},
   "rules": {
+    "zen/simple-if-condition": "error",
+    "zen/braced-if-exit": "error",
+    "eslint/no-nested-ternary": "error",
+    "eslint/no-unneeded-ternary": "error",
+    "eslint/no-sequences": ["error", { "allowInParentheses": false }],
+    "eslint/no-else-return": ["error", { "allowElseIf": true }],
+    "eslint/no-lonely-if": "error",
+    "eslint/complexity": ["error", 16],
+    "eslint/max-depth": ["error", 4],
     "no-console": "error",
     "no-empty": "error",
     "no-proto": "error",

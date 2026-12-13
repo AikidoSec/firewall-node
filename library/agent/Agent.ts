@@ -322,6 +322,7 @@ export class Agent {
     return this.serviceConfig;
   }
 
+  // oxlint-disable-next-line eslint/complexity
   private updateServiceConfig(response: ReportingAPIResponse) {
     if (response.success) {
       if (typeof response.block === "boolean") {

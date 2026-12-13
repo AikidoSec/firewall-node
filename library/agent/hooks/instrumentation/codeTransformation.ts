@@ -26,6 +26,7 @@ export function transformCode(
     if (isNewInstrumentationUnitTest()) {
       // ESM files generate static ESM import statements, but ts-node can't handle this
       // Use a .mjs wrapper (which uses createRequire internally) for ESM files
+      // oxlint-disable-next-line eslint/no-nested-ternary
       const injectedFile = isEsmUnitTest()
         ? "injectedFunctions.js"
         : pkgLoadFormat === "module"

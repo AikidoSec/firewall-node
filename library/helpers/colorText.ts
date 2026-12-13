@@ -1,3 +1,4 @@
+/* oxlint-disable zen/braced-if-exit */
 type Color = "red";
 
 /**

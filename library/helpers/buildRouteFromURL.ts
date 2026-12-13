@@ -47,6 +47,7 @@ export function buildRouteFromURL(url: string) {
   return route;
 }
 
+// oxlint-disable-next-line eslint/complexity
 function replaceURLSegmentWithParam(segment: string) {
   const charCode = segment.charCodeAt(0);
   const startsWithNumber = charCode >= 48 && charCode <= 57; // ASCII codes for '0' to '9'
@@ -75,6 +76,7 @@ function replaceURLSegmentWithParam(segment: string) {
     return ":email";
   }
 
+  // oxlint-disable-next-line zen/simple-if-condition
   if ((segment.includes(":") || segment.includes(".")) && isIP(segment)) {
     return ":ip";
   }
