@@ -226,7 +226,6 @@ t.test(
       allowedIPAddresses: [],
       configUpdatedAt: 0,
       excludedUserIdsFromRateLimiting: [],
-      groupIPv6ByPrefixLength: 64,
     });
     const agent = createTestAgent({
       token: new Token("123"),
@@ -453,7 +452,6 @@ t.test(
       allowedIPAddresses: [],
       configUpdatedAt: 0,
       excludedUserIdsFromRateLimiting: [],
-      groupIPv6ByPrefixLength: 64,
     });
     const agent = createTestAgent({
       token: new Token("123"),

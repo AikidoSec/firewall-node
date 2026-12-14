@@ -432,7 +432,6 @@ t.test(
       block: true,
       blockNewOutgoingRequests: false,
       excludedUserIdsFromRateLimiting: [],
-      groupIPv6ByPrefixLength: 64,
     });
     const agent = createTestAgent({
       api,
@@ -502,7 +501,6 @@ t.test(
       allowedIPAddresses: [],
       block: true,
       excludedUserIdsFromRateLimiting: [],
-      groupIPv6ByPrefixLength: 64,
     });
     const agent = createTestAgent({
       api,
@@ -1011,7 +1009,6 @@ t.test("it enables blocking mode after sending startup event", async () => {
     allowedIPAddresses: [],
     block: true,
     excludedUserIdsFromRateLimiting: [],
-    groupIPv6ByPrefixLength: 64,
   });
   const agent = createTestAgent({
     token: new Token("123"),
@@ -1040,7 +1037,6 @@ t.test("it goes into monitoring mode after sending startup event", async () => {
     allowedIPAddresses: [],
     block: false,
     excludedUserIdsFromRateLimiting: [],
-    groupIPv6ByPrefixLength: 64,
   });
   const agent = createTestAgent({
     api,
@@ -1068,7 +1064,6 @@ t.test(
       blockedUserIds: [],
       allowedIPAddresses: [],
       excludedUserIdsFromRateLimiting: [],
-      groupIPv6ByPrefixLength: 64,
       requestCountExclusions: { exact: ["/status"], suffix: ["/healthz"] },
     });
     const agent = createTestAgent({
@@ -1101,7 +1096,6 @@ t.test(
       blockedUserIds: [],
       allowedIPAddresses: [],
       excludedUserIdsFromRateLimiting: [],
-      groupIPv6ByPrefixLength: 64,
       enabledFeatures: ["realtime_updates"],
     });
     const agent = createTestAgent({
@@ -1132,7 +1126,6 @@ t.test(
       blockedUserIds: [],
       allowedIPAddresses: [],
       excludedUserIdsFromRateLimiting: [],
-      groupIPv6ByPrefixLength: 64,
     });
     const agent = createTestAgent({
       token: new Token("123"),
@@ -1179,7 +1172,6 @@ t.test(
         blockedUserIds: [],
         allowedIPAddresses: [],
         excludedUserIdsFromRateLimiting: [],
-        groupIPv6ByPrefixLength: 64,
         enabledFeatures: [],
       });
       const agent = createTestAgent({
@@ -1229,7 +1221,6 @@ t.test(
         blockedUserIds: [],
         allowedIPAddresses: [],
         excludedUserIdsFromRateLimiting: [],
-        groupIPv6ByPrefixLength: 64,
         enabledFeatures: ["realtime_updates"],
       });
       const agent = createTestAgent({
@@ -1517,7 +1508,6 @@ t.test("it blocks new outgoing requests if config says so", async () => {
       { hostname: "aikido.dev", mode: "allow" },
     ],
     excludedUserIdsFromRateLimiting: [],
-    groupIPv6ByPrefixLength: 64,
   });
   const agent = createTestAgent({
     api,
@@ -1556,7 +1546,6 @@ t.test(
         { hostname: "aikido.dev", mode: "allow" },
       ],
       excludedUserIdsFromRateLimiting: [],
-      groupIPv6ByPrefixLength: 64,
     });
     const agent = createTestAgent({
       api,

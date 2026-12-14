@@ -150,7 +150,6 @@ t.test(
       blockedUserIds: [],
       allowedIPAddresses: [],
       excludedUserIdsFromRateLimiting: [],
-      groupIPv6ByPrefixLength: 64,
       endpoints: [
         {
           method: "GET",

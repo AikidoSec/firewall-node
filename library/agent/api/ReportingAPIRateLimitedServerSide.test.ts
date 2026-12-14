@@ -52,7 +52,6 @@ t.test("it stops sending requests if rate limited", async (t) => {
     blockNewOutgoingRequests: false,
     domains: [],
     excludedUserIdsFromRateLimiting: [],
-    groupIPv6ByPrefixLength: 64,
   });
   t.match(api.getEvents(), [{ type: "started" }]);
 
@@ -105,7 +104,6 @@ t.test("it stops sending requests if rate limited", async (t) => {
     blockedUserIds: [],
     allowedIPAddresses: [],
     excludedUserIdsFromRateLimiting: [],
-    groupIPv6ByPrefixLength: 64,
   });
   t.same(await rateLimitedAPI.report(token, generateStartedEvent(), 5000), {
     success: true,
@@ -115,7 +113,6 @@ t.test("it stops sending requests if rate limited", async (t) => {
     blockedUserIds: [],
     allowedIPAddresses: [],
     excludedUserIdsFromRateLimiting: [],
-    groupIPv6ByPrefixLength: 64,
   });
   t.match(api.getEvents(), [
     { type: "started" },

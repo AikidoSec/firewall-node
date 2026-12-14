@@ -34,7 +34,6 @@ export async function createKoaTests(koaPackageName: string) {
       heartbeatIntervalInMS: 10 * 60 * 1000,
       allowedIPAddresses: ["4.3.2.1"],
       excludedUserIdsFromRateLimiting: [],
-      groupIPv6ByPrefixLength: 64,
     }),
     token: new Token("123"),
     serverless: undefined,

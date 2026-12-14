@@ -33,7 +33,6 @@ export type Config = {
   configUpdatedAt: number;
   blockedUserIds: string[];
   excludedUserIdsFromRateLimiting: string[];
-  groupIPv6ByPrefixLength: number;
   allowedIPAddresses: string[];
   block?: boolean;
   blockNewOutgoingRequests?: boolean;

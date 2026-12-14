@@ -122,7 +122,6 @@ t.test("it ignores route if force protection off is on", async (t) => {
     allowedIPAddresses: [],
     configUpdatedAt: 0,
     excludedUserIdsFromRateLimiting: [],
-    groupIPv6ByPrefixLength: 64,
   });
 
   // Read rules from API
@@ -187,7 +186,6 @@ t.test("it does not report attack if IP is allowed", async (t) => {
     blockedUserIds: [],
     allowedIPAddresses: ["::1"],
     excludedUserIdsFromRateLimiting: [],
-    groupIPv6ByPrefixLength: 64,
   });
 
   // Read rules from API

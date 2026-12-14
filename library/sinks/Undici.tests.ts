@@ -56,7 +56,6 @@ export async function createUndiciTests(undiciPkgName: string, port: number) {
         allowedIPAddresses: ["1.2.3.4"],
         block: true,
         excludedUserIdsFromRateLimiting: [],
-        groupIPv6ByPrefixLength: 64,
       });
       const agent = startTestAgent({
         api,
