@@ -1,4 +1,5 @@
 import type { Context } from "../../agent/Context";
+import { getDecodedURLPath } from "../../helpers/getDecodedURLPath";
 import { extractStringsFromUserInput } from "../../helpers/extractStringsFromUserInput";
 
 const keywords = [
@@ -20,10 +21,32 @@ const keywords = [
   "../",
 ];
 
+function containsDangerousKeyword(str: string): boolean {
+  // Performance optimization
+  // Some keywords like ../ are shorter than this min length check
+  // However, they are part of a larger string in the most cases
+  // e.g. ../etc/passwd or MD5(something)
+  if (str.length < 5 || str.length > 1_000) {
+    return false;
+  }
+
+  const upperStr = str.toUpperCase();
+  for (const keyword of keywords) {
+    if (upperStr.includes(keyword)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
- * Check the query for some common SQL or path traversal patterns.
+ * Check the query and the path for some common SQL or path traversal patterns.
  */
 export function queryParamsContainDangerousPayload(context: Context): boolean {
+  if (context.url && containsDangerousKeyword(getDecodedURLPath(context.url))) {
+    return true;
+  }
+
   if (!context.query) {
     return false;
   }
@@ -34,19 +57,8 @@ export function queryParamsContainDangerousPayload(context: Context): boolean {
   }
 
   for (const str of queryStrings) {
-    // Performance optimization
-    // Some keywords like ../ are shorter than this min length check
-    // However, they are part of a larger string in the most cases
-    // e.g. ../etc/passwd or MD5(something)
-    if (str.length < 5 || str.length > 1_000) {
-      continue;
-    }
-
-    const upperStr = str.toUpperCase();
-    for (const keyword of keywords) {
-      if (upperStr.includes(keyword)) {
-        return true;
-      }
+    if (containsDangerousKeyword(str)) {
+      return true;
     }
   }
   return false;
