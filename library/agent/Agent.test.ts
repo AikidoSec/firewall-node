@@ -1458,6 +1458,50 @@ t.test("it includes agent's own package in heartbeat", async () => {
   clock.uninstall();
 });
 
+t.test("it sends list hits in heartbeat stats", async () => {
+  const clock = FakeTimers.install();
+
+  const api = new ReportingAPIForTesting();
+  const agent = createTestAgent({
+    api,
+    logger: new LoggerNoop(),
+    token: new Token("123"),
+    suppressConsoleLog: false,
+  });
+  agent.start([]);
+
+  const stats = agent.getInspectionStatistics();
+  stats.onIPAddressMatches(["monitored/list"], ["blocked/list"]);
+  stats.onUserAgentMatches(["ai_data_scrapers"], true);
+  stats.onIPAllowlistCheck({ allowed: false });
+
+  api.clear();
+  await agent.flushStats(1000);
+
+  const [heartbeat] = api.getEvents();
+  t.match(heartbeat, {
+    type: "heartbeat",
+    stats: {
+      lists: {
+        ip: {
+          "monitored/list": { blocked: 0, monitored: 1 },
+          "blocked/list": { blocked: 1, monitored: 0 },
+        },
+        userAgent: { ai_data_scrapers: { blocked: 1, monitored: 0 } },
+        ipAllowlist: { allowed: 0, blocked: 1 },
+      },
+    },
+  });
+  t.notOk(
+    "userAgents" in (heartbeat as { stats: object }).stats ||
+      "ipAddresses" in (heartbeat as { stats: object }).stats
+  );
+
+  t.same(stats.getStats().lists, { ip: {}, userAgent: {} });
+
+  clock.uninstall();
+});
+
 t.test("attack wave detected event", async (t) => {
   const logger = new LoggerNoop();
   const api = new ReportingAPIForTesting();

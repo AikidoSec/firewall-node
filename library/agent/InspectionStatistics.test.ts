@@ -498,6 +498,17 @@ t.test("it keeps track of list hits", async () => {
   clock.uninstall();
 });
 
+t.test("it only reports ipAllowlist when it has counts", async () => {
+  const stats = new InspectionStatistics();
+  t.same(stats.getStats().lists, { ip: {}, userAgent: {} });
+
+  stats.onIPAllowlistCheck({ allowed: false });
+  t.same(stats.getStats().lists.ipAllowlist, { allowed: 0, blocked: 1 });
+
+  stats.reset();
+  t.same(stats.getStats().lists, { ip: {}, userAgent: {} });
+});
+
 t.test("it keeps track of multiple operations of the same kind", async () => {
   const clock = FakeTimers.install();
 
