@@ -74,7 +74,11 @@ export class Routes {
   hasGraphQLSchema(method: string, path: string): boolean {
     const key = this.getKey(method, path);
 
-    return this.graphQLSchemas.has(key);
+    // Also true when the limit is reached, so the caller doesn't print the schema on every request for nothing
+    return (
+      this.graphQLSchemas.has(key) ||
+      this.graphQLSchemas.size >= this.maxGraphQLSchemas
+    );
   }
 
   setGraphQLSchema(method: string, path: string, schema: string) {
