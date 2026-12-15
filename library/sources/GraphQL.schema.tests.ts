@@ -185,4 +185,48 @@ type Author {
       ],
     });
   });
+
+  t.test("it does not discover the schema if max schemas is 0", async (t) => {
+    process.env.AIKIDO_MAX_GRAPHQL_SCHEMAS = "0";
+    t.teardown(() => {
+      delete process.env.AIKIDO_MAX_GRAPHQL_SCHEMAS;
+    });
+
+    const api = new ReportingAPIForTesting();
+    const agent = startTestAgent({
+      api: api,
+      token: new Token("123"),
+      wrappers: [new GraphQL()],
+      rewrite: {
+        graphql: pkgName,
+      },
+    });
+
+    const { graphql, buildSchema } = require(
+      pkgName
+    ) as typeof import("graphql");
+
+    const schema = buildSchema(`type Query { hello: String }`);
+
+    api.clear();
+
+    await runWithContext(getTestContext(), async () => {
+      await graphql({
+        schema,
+        source: "query hello { hello }",
+        rootValue: { hello: "world" },
+      });
+      agent.onRouteExecute(getTestContext());
+    });
+
+    t.same(agent.hasGraphQLSchema("POST", "/graphql"), true);
+
+    await agent.flushStats(1000);
+
+    const [heartbeat] = api.getEvents();
+    t.match(heartbeat, {
+      type: "heartbeat",
+      routes: [{ method: "POST", path: "/graphql", graphQLSchema: undefined }],
+    });
+  });
 }
