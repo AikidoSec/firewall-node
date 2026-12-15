@@ -4,6 +4,7 @@ import { Context } from "../../agent/Context";
 import { isLocalhostIP } from "../../helpers/isLocalhostIP";
 import { extractTopLevelFieldsFromDocument } from "./extractTopLevelFieldsFromDocument";
 import type { Endpoint } from "../../agent/Config";
+import { getIpRateLimitBucket } from "../../ratelimiting/getIpRateLimitBucket";
 
 type Result =
   | {
@@ -116,10 +117,11 @@ function shouldRateLimitField(
   }
 
   if (context.remoteAddress) {
+    const bucket = getIpRateLimitBucket(context.remoteAddress);
     const result = agent
       .getRateLimiter()
       .isAllowed(
-        `${context.method}:${context.route}:ip:${context.remoteAddress}:${operationType}:${field.name.value}`,
+        `${context.method}:${context.route}:ip:${bucket}:${operationType}:${field.name.value}`,
         rateLimitedField.rateLimiting.windowSizeInMS,
         rateLimitedField.rateLimiting.maxRequests
       );

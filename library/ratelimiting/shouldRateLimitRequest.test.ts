@@ -96,6 +96,29 @@ t.test("it rate limits by IP", async (t) => {
   });
 });
 
+t.test("it rate limits requests by IPv6 subnet", async (t) => {
+  const agent = await createAgent([
+    {
+      method: "POST",
+      route: "/login",
+      forceProtectionOff: false,
+      rateLimiting: {
+        enabled: true,
+        maxRequests: 1,
+        windowSizeInMS: 60_000,
+      },
+    },
+  ]);
+
+  t.match(shouldRateLimitRequest(createContext("2001:db8::1"), agent), {
+    block: false,
+  });
+  t.match(shouldRateLimitRequest(createContext("2001:db8::2"), agent), {
+    block: true,
+    trigger: "ip",
+  });
+});
+
 t.test("it does not rate limit localhost in production", async (t) => {
   const agent = await createAgent([
     {

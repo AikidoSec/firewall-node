@@ -113,6 +113,52 @@ t.test("it rate limits query", async () => {
   });
 });
 
+t.test("it rate limits queries by IPv6 subnet", (t) => {
+  const agent = createTestAgent();
+  agent.getConfig().updateConfig(
+    [
+      {
+        method: "POST",
+        route: "/graphql",
+        forceProtectionOff: false,
+        rateLimiting: {
+          enabled: true,
+          maxRequests: 1,
+          windowSizeInMS: 60_000,
+        },
+        graphql: { name: "user", type: "query" },
+      },
+    ],
+    0,
+    [],
+    []
+  );
+
+  const args: Args = { document: parse("query { user { id } }") };
+  const context: Context = {
+    remoteAddress: "2001:db8::1",
+    method: "POST",
+    url: "http://localhost:4000",
+    query: {},
+    headers: {},
+    body: undefined,
+    cookies: {},
+    routeParams: {},
+    source: "express",
+    route: "/graphql",
+  };
+
+  t.same(shouldRateLimitOperation(agent, context, args), { block: false });
+  context.remoteAddress = "2001:db8::2";
+  t.match(shouldRateLimitOperation(agent, context, args), {
+    block: true,
+    operationType: "query",
+    source: "ip",
+    remoteAddress: "2001:db8::2",
+  });
+  t.end();
+});
+
 t.test("it rate limits mutation", async () => {
   const agent = createTestAgent({
     token: new Token("123"),
