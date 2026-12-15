@@ -36,3 +36,19 @@ t.test("it does not decode the query string", async (t) => {
   t.equal(getDecodedURLPath("/a%3Fb"), "/a?b");
   t.equal(getDecodedURLPath("/a?b=%3F"), "/a");
 });
+
+t.test("it handles absolute URLs", async (t) => {
+  t.equal(getDecodedURLPath("http://localhost:4000/a/b?x=1"), "/a/b");
+  t.equal(getDecodedURLPath("https://example.com/a%20b#frag"), "/a b");
+  t.equal(getDecodedURLPath("http://example.com"), "");
+  t.equal(getDecodedURLPath("http://example.com?x=1"), "");
+});
+
+t.test("it ignores delimiters in the authority (Host header)", async (t) => {
+  t.equal(
+    getDecodedURLPath("http://example.test?x=/api/r/101%27%20OR%20SLEEP(3)--"),
+    "/api/r/101' OR SLEEP(3)--"
+  );
+  t.equal(getDecodedURLPath("http://example.test#x=/a/../b?c=1"), "/a/../b");
+  t.equal(getDecodedURLPath("http://example.test?x=/a?b=c"), "/a");
+});

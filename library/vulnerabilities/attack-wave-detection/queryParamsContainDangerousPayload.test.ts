@@ -84,6 +84,8 @@ t.test("it detects dangerous payloads in the path", async (t) => {
     "/api/users/1'='1@example.com",
     "/files/../../etc/passwd",
     "/files/%2e%2e/%2e%2e/etc/passwd",
+    "http://localhost:4000/api/reports/101%27%20AND%20SLEEP%283%29--",
+    "http://example.test?x=/api/reports/101%27%20AND%20SLEEP%283%29--",
   ];
 
   for (const url of urls) {
