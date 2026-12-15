@@ -26,6 +26,7 @@ function getContext(
 
 t.beforeEach(() => {
   delete process.env.AIKIDO_MAX_API_DISCOVERY_SAMPLES;
+  delete process.env.AIKIDO_MAX_GRAPHQL_SCHEMAS;
 });
 
 t.test("it works", async (t) => {
@@ -1075,3 +1076,20 @@ t.test("it stores GraphQL schemas up to the maximum", async (t) => {
     ]
   );
 });
+
+t.test(
+  "it does not store GraphQL schemas if AIKIDO_MAX_GRAPHQL_SCHEMAS is 0",
+  async (t) => {
+    process.env.AIKIDO_MAX_GRAPHQL_SCHEMAS = "0";
+    const routes = new Routes(200);
+
+    t.same(routes.hasGraphQLSchema("POST", "/graphql"), true);
+    routes.setGraphQLSchema("POST", "/graphql", "type Query { a: String }");
+    routes.addRoute(getContext("POST", "/graphql"));
+
+    t.same(
+      routes.asArray().map((r) => r.graphQLSchema),
+      [undefined]
+    );
+  }
+);

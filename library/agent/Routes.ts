@@ -1,4 +1,5 @@
 import { getMaxApiDiscoverySamples } from "../helpers/getMaxApiDiscoverySamples";
+import { getMaxGraphQLSchemas } from "../helpers/getMaxGraphQLSchemas";
 import { type APISpec, getApiInfo } from "./api-discovery/getApiInfo";
 import { updateApiInfo } from "./api-discovery/updateApiInfo";
 import { isAikidoDASTRequest } from "./AikidoDAST";
@@ -21,7 +22,7 @@ export class Routes {
 
   constructor(
     private readonly maxEntries: number = 1000,
-    private readonly maxGraphQLSchemas = 10
+    private readonly maxGraphQLSchemas = getMaxGraphQLSchemas()
   ) {}
 
   addRoute(context: Context) {
