@@ -1048,3 +1048,30 @@ t.test("it counts rate limited GraphQL fields", async (t) => {
     },
   ]);
 });
+
+t.test("it stores GraphQL schemas up to the maximum", async (t) => {
+  const routes = new Routes(200, 2);
+
+  t.same(routes.hasGraphQLSchema("POST", "/graphql1"), false);
+  routes.setGraphQLSchema("POST", "/graphql1", "type Query { a: String }");
+  routes.setGraphQLSchema("POST", "/graphql2", "type Query { b: String }");
+  routes.setGraphQLSchema("POST", "/graphql3", "type Query { c: String }");
+
+  t.same(routes.hasGraphQLSchema("POST", "/graphql1"), true);
+  t.same(routes.hasGraphQLSchema("POST", "/graphql2"), true);
+  // Limit reached: report true so the schema isn't printed again for nothing
+  t.same(routes.hasGraphQLSchema("POST", "/graphql3"), true);
+
+  for (const path of ["/graphql1", "/graphql2", "/graphql3"]) {
+    routes.addRoute(getContext("POST", path));
+  }
+
+  t.same(
+    routes.asArray().map((r) => [r.path, r.graphQLSchema]),
+    [
+      ["/graphql1", "type Query { a: String }"],
+      ["/graphql2", "type Query { b: String }"],
+      ["/graphql3", undefined],
+    ]
+  );
+});
