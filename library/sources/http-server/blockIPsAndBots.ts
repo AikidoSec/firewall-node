@@ -61,10 +61,17 @@ export function blockIPsAndBots(
     return true;
   }
 
-  if (
-    context.remoteAddress &&
-    !agent.getConfig().isAllowedIPAddress(context.remoteAddress).allowed
-  ) {
+  const allowlistResult = context.remoteAddress
+    ? agent.getConfig().isAllowedIPAddress(context.remoteAddress)
+    : undefined;
+
+  if (allowlistResult?.checked) {
+    agent
+      .getInspectionStatistics()
+      .onIPAllowlistCheck({ allowed: allowlistResult.allowed });
+  }
+
+  if (context.remoteAddress && allowlistResult && !allowlistResult.allowed) {
     const ip = context.remoteAddress;
     let message = "Your IP address is not allowed to access this resource.";
     if (ip) {
@@ -89,19 +96,18 @@ export function blockIPsAndBots(
     : ({ blocked: false } as const);
 
   if (context.remoteAddress) {
-    // Let's see if the IP occurs on one or more monitored lists and collect those keys
-    const monitoredKeys = agent
-      .getConfig()
-      .getMatchingMonitoredIPListKeys(context.remoteAddress);
-    agent.getInspectionStatistics().onIPAddressMatches(monitoredKeys);
+    const config = agent.getConfig();
 
-    if (result.blocked) {
-      // Let's see if the IP occurs on one or more blocked lists and collect those keys
-      const blockedKeys = agent
-        .getConfig()
-        .getMatchingBlockedIPListKeys(context.remoteAddress);
-      agent.getInspectionStatistics().onIPAddressMatches(blockedKeys);
-    }
+    const matchingBlockedKeys = result.blocked
+      ? config.getMatchingBlockedIPListKeys(context.remoteAddress)
+      : [];
+
+    agent
+      .getInspectionStatistics()
+      .onIPAddressMatches(
+        config.getMatchingMonitoredIPListKeys(context.remoteAddress),
+        matchingBlockedKeys
+      );
   }
 
   if (result.blocked) {
@@ -139,7 +145,9 @@ export function blockIPsAndBots(
       const userAgentKeys = agent
         .getConfig()
         .getMatchingUserAgentKeys(userAgent);
-      agent.getInspectionStatistics().onUserAgentMatches(userAgentKeys);
+      agent
+        .getInspectionStatistics()
+        .onUserAgentMatches(userAgentKeys, isUserAgentBlocked.blocked);
     }
   }
 

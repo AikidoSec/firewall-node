@@ -1345,6 +1345,7 @@ t.test("it does not fetch blocked IPs if serverless", async () => {
 
   t.same(agent.getConfig().isAllowedIPAddress("1.3.2.4"), {
     allowed: true,
+    checked: false,
   });
 
   t.same(
@@ -1416,9 +1417,11 @@ t.test("it only allows some IP addresses", async () => {
 
   t.same(agent.getConfig().isAllowedIPAddress("1.2.3.4"), {
     allowed: false,
+    checked: true,
   });
   t.same(agent.getConfig().isAllowedIPAddress("4.3.2.1"), {
     allowed: true,
+    checked: true,
   });
 });
 

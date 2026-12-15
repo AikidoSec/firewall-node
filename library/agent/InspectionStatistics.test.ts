@@ -42,12 +42,7 @@ t.test("it resets stats", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   clock.tick(1000);
@@ -68,12 +63,7 @@ t.test("it resets stats", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   clock.uninstall();
@@ -100,12 +90,7 @@ t.test("it keeps track of amount of calls", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   stats.onInspectedCall({
@@ -143,12 +128,7 @@ t.test("it keeps track of amount of calls", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   stats.onInspectedCall({
@@ -186,12 +166,7 @@ t.test("it keeps track of amount of calls", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   stats.interceptorThrewError("mongodb.query", "nosql_op");
@@ -223,12 +198,7 @@ t.test("it keeps track of amount of calls", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   stats.onInspectedCall({
@@ -266,12 +236,7 @@ t.test("it keeps track of amount of calls", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   stats.onInspectedCall({
@@ -309,12 +274,7 @@ t.test("it keeps track of amount of calls", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   clock.tick(1000);
@@ -356,12 +316,7 @@ t.test("it keeps track of amount of calls", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   clock.uninstall();
@@ -388,12 +343,7 @@ t.test("it keeps track of requests", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   stats.onRequest();
@@ -414,12 +364,7 @@ t.test("it keeps track of requests", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   stats.onRequest();
@@ -441,12 +386,7 @@ t.test("it keeps track of requests", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   stats.onRequest();
@@ -468,12 +408,7 @@ t.test("it keeps track of requests", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   clock.tick(1000);
@@ -496,12 +431,7 @@ t.test("it keeps track of requests", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   clock.uninstall();
@@ -530,84 +460,40 @@ t.test("it keeps track of aborted requests", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   clock.uninstall();
 });
 
-t.test("it keeps track of matched IPs and user agents", async () => {
+t.test("it keeps track of list hits", async () => {
   const clock = FakeTimers.install();
 
   const stats = new InspectionStatistics();
 
-  stats.onIPAddressMatches(["known_threat_actors/public_scanners"]);
-  stats.onUserAgentMatches(["ai_data_scrapers"]);
+  stats.onIPAddressMatches(
+    ["geoip/some-country"],
+    ["known_threat_actors/public_scanners", "tor/exit_nodes"]
+  );
+  stats.onIPAddressMatches(["geoip/some-country"], []);
+  stats.onUserAgentMatches(["ai_data_scrapers"], true);
+  stats.onUserAgentMatches(["ai_data_scrapers"], false);
+  stats.onIPAllowlistCheck({ allowed: true });
+  stats.onIPAllowlistCheck({ allowed: true });
+  stats.onIPAllowlistCheck({ allowed: false });
 
-  t.same(stats.getStats(), {
-    operations: {},
-    startedAt: 0,
-    requests: {
-      total: 0,
-      aborted: 0,
-      rateLimited: 0,
-      attacksDetected: {
-        total: 0,
-        blocked: 0,
-      },
-      attackWaves: {
-        total: 0,
-        blocked: 0,
-      },
+  t.same(stats.getStats().lists, {
+    ip: {
+      "geoip/some-country": { blocked: 0, monitored: 2 },
+      "known_threat_actors/public_scanners": { blocked: 1, monitored: 0 },
+      "tor/exit_nodes": { blocked: 1, monitored: 0 },
     },
-    userAgents: {
-      breakdown: {
-        ai_data_scrapers: 1,
-      },
-    },
-    ipAddresses: {
-      breakdown: {
-        "known_threat_actors/public_scanners": 1,
-      },
-    },
+    userAgent: { ai_data_scrapers: { blocked: 1, monitored: 1 } },
+    ipAllowlist: { allowed: 2, blocked: 1 },
   });
 
-  // Test multiple occurrences
-  stats.onIPAddressMatches(["known_threat_actors/public_scanners"]);
-  stats.onUserAgentMatches(["ai_data_scrapers"]);
-
-  t.same(stats.getStats(), {
-    operations: {},
-    startedAt: 0,
-    requests: {
-      total: 0,
-      aborted: 0,
-      rateLimited: 0,
-      attacksDetected: {
-        total: 0,
-        blocked: 0,
-      },
-      attackWaves: {
-        total: 0,
-        blocked: 0,
-      },
-    },
-    userAgents: {
-      breakdown: {
-        ai_data_scrapers: 2,
-      },
-    },
-    ipAddresses: {
-      breakdown: {
-        "known_threat_actors/public_scanners": 2,
-      },
-    },
-  });
+  stats.reset();
+  t.same(stats.getStats().lists, { ip: {}, userAgent: {} });
 
   clock.uninstall();
 });
@@ -670,12 +556,7 @@ t.test("it keeps track of multiple operations of the same kind", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   // Test that each operation maintains its own stats
@@ -732,12 +613,7 @@ t.test("it keeps track of multiple operations of the same kind", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   clock.uninstall();
@@ -777,12 +653,7 @@ t.test("it handles empty operation strings", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   clock.uninstall();
@@ -822,12 +693,7 @@ t.test("it handles empty operation strings", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   clock.uninstall();
@@ -856,12 +722,7 @@ t.test("it increments rateLimited requests", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   clock.uninstall();
@@ -890,12 +751,7 @@ t.test("it increments attack wave stats", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   stats.onAttackWaveDetected();
@@ -916,12 +772,7 @@ t.test("it increments attack wave stats", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   stats.reset();
@@ -942,12 +793,7 @@ t.test("it increments attack wave stats", async () => {
         blocked: 0,
       },
     },
-    userAgents: {
-      breakdown: {},
-    },
-    ipAddresses: {
-      breakdown: {},
-    },
+    lists: { ip: {}, userAgent: {} },
   });
 
   clock.uninstall();
