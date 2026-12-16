@@ -94,14 +94,8 @@ function wrapDNSLookupCallback(
 
     const context = getContext();
 
-    if (context) {
-      const matches = agent.getConfig().getEndpoints(context);
-
-      if (matches.find((endpoint) => endpoint.forceProtectionOff)) {
-        // User disabled protection for this endpoint, we don't need to inspect the resolved IPs
-        // Just call the original callback to allow the DNS lookup
-        return callback(err, addresses, family);
-      }
+    if (agent.getConfig().shouldSkipInspection(context)) {
+      return callback(err, addresses, family);
     }
 
     const resolvedIPAddresses = getResolvedIPAddresses(addresses);
