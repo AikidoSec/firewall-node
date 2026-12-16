@@ -75,3 +75,34 @@ t.test("it handles empty query object", async (t) => {
     "Expected empty query to NOT match injection patterns"
   );
 });
+
+t.test("it detects dangerous payloads in the path", async (t) => {
+  const urls = [
+    "/api/reports/101'%20AND%20SLEEP(3)--",
+    "/api/reports/101%27%20AND%20SLEEP%283%29--?a=1",
+    "/api/reports/1;WAITFOR%20DELAY%20'0:0:5'--",
+    "/api/users/1'='1@example.com",
+    "/files/../../etc/passwd",
+    "/files/%2e%2e/%2e%2e/etc/passwd",
+    "http://localhost:4000/api/reports/101%27%20AND%20SLEEP%283%29--",
+    "http://example.test?x=/api/reports/101%27%20AND%20SLEEP%283%29--",
+  ];
+
+  for (const url of urls) {
+    t.ok(
+      queryParamsContainDangerousPayload({
+        ...getTestContext("test"),
+        url,
+        route: "/api/reports/:secret",
+      }),
+      `Expected ${url} to match patterns`
+    );
+  }
+
+  for (const url of ["/api/reports/101", "/api/reports/1?q=a%20b", "/"]) {
+    t.notOk(
+      queryParamsContainDangerousPayload({ ...getTestContext("test"), url }),
+      `Expected ${url} to NOT match`
+    );
+  }
+});

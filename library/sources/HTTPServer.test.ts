@@ -1230,6 +1230,19 @@ t.test("it reports attack waves", async (t) => {
           ).statusCode,
           404
         );
+        t.equal(
+          (
+            await fetch({
+              url: new URL(
+                "http://localhost:3229/api/reports/101'%20AND%20SLEEP(3)--"
+              ),
+              method: "GET",
+              headers: {},
+              timeoutInMS: 500,
+            })
+          ).statusCode,
+          404
+        );
       }
 
       t.match(api.getEvents(), [
@@ -1281,6 +1294,10 @@ t.test("it reports attack waves", async (t) => {
                 {
                   method: "GET",
                   url: "/%systemroot%/system32/cmd.exe",
+                },
+                {
+                  method: "GET",
+                  url: "/api/reports/101'%20AND%20SLEEP(3)--",
                 },
               ]),
             },
