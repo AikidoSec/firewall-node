@@ -21,6 +21,7 @@ import type {
 } from "./api/FetchListsAPI";
 import { safeCreateRegExp } from "./safeCreateRegExp";
 import type { Context } from "./Context";
+import type { DataRedactionConfig } from "./DataRedaction";
 
 export class ServiceConfig {
   private blockedUserIds: Map<string, string> = new Map();
@@ -54,6 +55,9 @@ export class ServiceConfig {
 
   private requestCountExclusionsExact = new Set<string>();
   private requestCountExclusionsSuffix: string[] = [];
+  private dataRedaction: DataRedactionConfig = {
+    fieldNames: { contains: [], exact: [] },
+  };
 
   constructor(
     endpoints: EndpointConfig[],
@@ -399,6 +403,14 @@ export class ServiceConfig {
     }
 
     return false;
+  }
+
+  updateDataRedaction(settings: DataRedactionConfig) {
+    this.dataRedaction = settings;
+  }
+
+  getDataRedaction(): DataRedactionConfig {
+    return this.dataRedaction;
   }
 
   updateEnabledFeatures(features: string[]) {

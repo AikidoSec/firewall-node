@@ -1,5 +1,9 @@
 import * as t from "tap";
-import { getPathsToPayload as get } from "./attackPath";
+import { buildPathToPayload, getPathsToPayload } from "./attackPath";
+
+function get(payload: string, input: unknown, matchCount?: number) {
+  return getPathsToPayload(payload, input, matchCount).map(buildPathToPayload);
+}
 
 t.test("it throws error if max matches is less than 1", async (t) => {
   t.throws(() => get("payload", {}, 0));

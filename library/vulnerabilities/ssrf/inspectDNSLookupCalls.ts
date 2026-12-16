@@ -4,6 +4,7 @@ import { Agent } from "../../agent/Agent";
 import { attackKindHumanName } from "../../agent/Attack";
 import { getContext } from "../../agent/Context";
 import { cleanupStackTrace } from "../../helpers/cleanupStackTrace";
+import { buildPathToPayload } from "../../helpers/attackPath";
 import { escapeHTML } from "../../helpers/escapeHTML";
 import { isPlainObject } from "../../helpers/isPlainObject";
 import { normalizeHostname } from "../../helpers/normalizeHostname";
@@ -234,7 +235,7 @@ function wrapDNSLookupCallback(
       source: found.source,
       blocked: agent.shouldBlock(),
       stack: cleanupStackTrace(stackTraceError.stack!, getLibraryRoot()),
-      paths: found.pathsToPayload,
+      path: found.pathsToPayload[0],
       metadata: getMetadataForSSRFAttack({ hostname, port, privateIP }),
       request: context,
       payload: found.payload,
@@ -244,7 +245,7 @@ function wrapDNSLookupCallback(
       return callback(
         cleanError(
           new Error(
-            `Zen has blocked ${attackKindHumanName("ssrf")}: ${operation}(...) originating from ${found.source}${escapeHTML((found.pathsToPayload || []).join())}`
+            `Zen has blocked ${attackKindHumanName("ssrf")}: ${operation}(...) originating from ${found.source}${escapeHTML(found.pathsToPayload.map(buildPathToPayload).join())}`
           )
         )
       );
@@ -320,7 +321,7 @@ function reportStoredImdsIpSSRF({
     source: undefined,
     blocked: agent.shouldBlock(),
     stack: cleanupStackTrace(stackTraceError.stack!, getLibraryRoot()),
-    paths: [],
+    path: undefined,
     metadata: getMetadataForSSRFAttack({
       hostname,
       port: undefined,

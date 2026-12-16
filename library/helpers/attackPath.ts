@@ -1,4 +1,5 @@
 import { isPlainObject } from "./isPlainObject";
+import { safeDecodeURIComponent } from "./safeDecodeURIComponent";
 import { tryDecodeAsJWT } from "./tryDecodeAsJWT";
 
 // Default match count to return
@@ -10,12 +11,14 @@ const MAX_DEPTH = 30;
 // Maximum array length to traverse
 const MAX_ARRAY_LENGTH = 100;
 
+const MAX_URL_DECODE_DEPTH = 5;
+
 export type PathPart =
   | { type: "jwt" }
   | { type: "object"; key: string }
   | { type: "array"; index: number };
 
-export function buildPathToPayload(pathToPayload: PathPart[]): string {
+export function buildPathToPayload(pathToPayload: readonly PathPart[]): string {
   if (pathToPayload.length === 0) {
     return ".";
   }
@@ -38,7 +41,7 @@ export function buildPathToPayload(pathToPayload: PathPart[]): string {
 }
 
 class Matches {
-  private readonly matches: string[] = [];
+  private readonly matches: PathPart[][] = [];
 
   constructor(private readonly max: number) {
     if (max < 1) {
@@ -47,7 +50,7 @@ class Matches {
   }
 
   add(path: PathPart[]) {
-    this.matches.push(buildPathToPayload(path));
+    this.matches.push(path);
   }
 
   getMatches() {
@@ -59,11 +62,35 @@ class Matches {
   }
 }
 
+function matchesURLDecodedValue(
+  value: string,
+  payloadLowercase: string
+): boolean {
+  let current = value;
+  for (let i = 0; i < MAX_URL_DECODE_DEPTH; i++) {
+    if (current.length < 3 || !current.includes("%")) {
+      break;
+    }
+
+    const decoded = safeDecodeURIComponent(current);
+    if (!decoded || decoded === current) {
+      break;
+    }
+
+    if (decoded.toLowerCase() === payloadLowercase) {
+      return true;
+    }
+    current = decoded;
+  }
+
+  return false;
+}
+
 export function getPathsToPayload(
   attackPayload: string,
   obj: unknown,
   matchCount = DEFAULT_MATCH_COUNT
-): string[] {
+): PathPart[][] {
   const matches = new Matches(matchCount);
   const attackPayloadLowercase = attackPayload.toLowerCase();
 
@@ -74,7 +101,10 @@ export function getPathsToPayload(
     }
 
     if (typeof value === "string") {
-      if (value.toLowerCase() === attackPayloadLowercase) {
+      if (
+        value.toLowerCase() === attackPayloadLowercase ||
+        matchesURLDecodedValue(value, attackPayloadLowercase)
+      ) {
         matches.add(path);
         return;
       }

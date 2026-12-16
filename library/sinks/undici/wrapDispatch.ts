@@ -6,6 +6,7 @@ import { tryParseURL } from "../../helpers/tryParseURL";
 import { getPortFromURL } from "../../helpers/getPortFromURL";
 import { Agent } from "../../agent/Agent";
 import { attackKindHumanName } from "../../agent/Attack";
+import { buildPathToPayload } from "../../helpers/attackPath";
 import { escapeHTML } from "../../helpers/escapeHTML";
 import { isRedirectToPrivateIP } from "../../vulnerabilities/ssrf/isRedirectToPrivateIP";
 import { wrapOnHeaders, wrapOnResponseStart } from "./wrapOnHeaders";
@@ -110,7 +111,7 @@ function blockRedirectToPrivateIP(url: URL, context: Context, agent: Agent) {
       source: found.source,
       blocked: agent.shouldBlock(),
       stack: cleanupStackTrace(new Error().stack!, getLibraryRoot()),
-      paths: found.pathsToPayload,
+      path: found.pathsToPayload[0],
       metadata: getMetadataForSSRFAttack({
         hostname: found.hostname,
         port: found.port,
@@ -122,7 +123,7 @@ function blockRedirectToPrivateIP(url: URL, context: Context, agent: Agent) {
     if (agent.shouldBlock()) {
       throw cleanError(
         new Error(
-          `Zen has blocked ${attackKindHumanName("ssrf")}: fetch(...) originating from ${found.source}${escapeHTML((found.pathsToPayload || []).join())}`
+          `Zen has blocked ${attackKindHumanName("ssrf")}: fetch(...) originating from ${found.source}${escapeHTML(found.pathsToPayload.map(buildPathToPayload).join())}`
         )
       );
     }

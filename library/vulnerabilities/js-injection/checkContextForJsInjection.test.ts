@@ -25,7 +25,7 @@ t.test("it returns correct path", async () => {
       operation: "eval",
       kind: "code_injection",
       source: "body",
-      pathsToPayload: [".calc"],
+      pathsToPayload: [[{ type: "object", key: "calc" }]],
       metadata: {
         code: "const x = 1 + 1; fetch();",
         language: "js",

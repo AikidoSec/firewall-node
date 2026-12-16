@@ -25,7 +25,7 @@ t.test("it detects shell injection", async () => {
       operation: "child_process.exec",
       kind: "shell_injection",
       source: "body",
-      pathsToPayload: [".domain"],
+      pathsToPayload: [[{ type: "object", key: "domain" }]],
       metadata: {
         command: "binary --domain www.example`whoami`.com",
       },
@@ -58,7 +58,7 @@ t.test("it detects shell injection from route params", async () => {
       operation: "child_process.exec",
       kind: "shell_injection",
       source: "routeParams",
-      pathsToPayload: [".domain"],
+      pathsToPayload: [[{ type: "object", key: "domain" }]],
       metadata: {
         command: "binary --domain www.example`whoami`.com",
       },

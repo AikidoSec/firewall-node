@@ -89,7 +89,7 @@ function getExpressApp() {
           operation: "operation",
           payload: "payload",
           stack: "stack",
-          paths: [".nested"],
+          path: [{ type: "object", key: "nested" }],
           metadata: {
             db: "app",
           },
@@ -339,7 +339,7 @@ t.test("it waits for attack events to be sent before returning", async (t) => {
       source: "body",
       request: getContext(),
       stack: "stack",
-      paths: ["file"],
+      path: [{ type: "object", key: "file" }],
       metadata: {},
       payload: "../etc/passwd",
     });

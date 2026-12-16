@@ -47,7 +47,7 @@ t.test(
     t.same(detectNoSQLInjection(ctx, filter), {
       injection: true,
       source: "body",
-      pathsToPayload: [".username"],
+      pathsToPayload: [[{ type: "object", key: "username" }]],
       payload: { $ne: null },
     });
   }

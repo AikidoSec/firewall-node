@@ -69,7 +69,7 @@ t.test("it works", async () => {
         dialect: "PostgreSQL",
       },
       payload: "id = 1",
-      pathsToPayload: [".[0]"],
+      pathsToPayload: [[{ type: "array", index: 0 }]],
     });
   });
 
@@ -98,7 +98,12 @@ t.test("it works", async () => {
         dialect: "PostgreSQL",
       },
       payload: "id = 1",
-      pathsToPayload: [".[0].somePropertyThatContainsSQL"],
+      pathsToPayload: [
+        [
+          { type: "array", index: 0 },
+          { type: "object", key: "somePropertyThatContainsSQL" },
+        ],
+      ],
     });
   });
 

@@ -1,4 +1,5 @@
 import { isPlainObject } from "../../helpers/isPlainObject";
+import type { PathPart } from "../../helpers/attackPath";
 import { Kind } from "../Attack";
 import { Source } from "../Source";
 
@@ -11,7 +12,7 @@ export type AttackResult = {
   operation: string;
   kind: Kind;
   source: Source;
-  pathsToPayload: string[];
+  pathsToPayload: PathPart[][];
   metadata: Record<string, string>;
   payload: unknown;
 };

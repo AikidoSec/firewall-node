@@ -32,7 +32,7 @@ t.test("it returns correct path", async () => {
       operation: "mysql.query",
       kind: "sql_injection",
       source: "body",
-      pathsToPayload: [".id"],
+      pathsToPayload: [[{ type: "object", key: "id" }]],
       metadata: {
         sql: "SELECT * FROM users WHERE id = '1' OR 1=1; -- '",
         dialect: "MySQL",
@@ -71,7 +71,12 @@ t.test("it returns correct path if the payload is an object key", async () => {
       operation: "mysql.query",
       kind: "sql_injection",
       source: "body",
-      pathsToPayload: [`.nested.${payload}`],
+      pathsToPayload: [
+        [
+          { type: "object", key: "nested" },
+          { type: "object", key: payload },
+        ],
+      ],
       metadata: {
         sql: "SELECT * FROM users WHERE id = '1' OR 1=1; -- '",
         dialect: "MySQL",
@@ -130,7 +135,7 @@ t.test(
         operation: "mysql.query",
         kind: "sql_injection",
         source: "body",
-        pathsToPayload: [".comment"],
+        pathsToPayload: [[{ type: "object", key: "comment" }]],
         metadata: {
           sql: failingSQL,
           dialect: "MySQL",
