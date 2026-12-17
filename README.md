@@ -172,7 +172,7 @@ For framework- and provider- specific instructions, check out our docs:
 - [Set the current user](docs/user.md) — identify users for rate limiting, blocking, and attack reports
 - [Track custom events](docs/track.md) — trigger events that Playbooks can act on
 - [IDOR protection](docs/idor-protection.md) — prevent data leaks in multi-tenant apps
-- [Skipping attack checks for one operation](docs/withoutInspection.md)
+- [`Zen.withoutInspection()`](docs/withoutInspection.md) — skip attack checks for a confirmed false positive
 - [Bypassing requests](docs/bypassRequest.md) — disable Zen for specific requests
 
 ## Reporting to your Aikido Security dashboard
