@@ -149,12 +149,8 @@ export function inspectArgs(
   methodName: string,
   kind: OperationKind | undefined
 ) {
-  if (context) {
-    const matches = agent.getConfig().getEndpoints(context);
-
-    if (matches.find((match) => match.forceProtectionOff)) {
-      return;
-    }
+  if (agent.getConfig().shouldSkipInspection(context)) {
+    return;
   }
 
   let result: InterceptorResult = undefined;

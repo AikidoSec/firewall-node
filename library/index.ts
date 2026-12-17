@@ -24,6 +24,7 @@ import {
 } from "./agent/context/tenantId";
 import { enableIdorProtection } from "./agent/idorProtection";
 import { withoutIdorProtection } from "./agent/context/withoutIdorProtection";
+import { withoutInspection } from "./agent/context/withoutInspection";
 import { colorText } from "./helpers/colorText";
 import { warnBox } from "./helpers/warnBox";
 import { isPreloaded } from "./helpers/isPreloaded";
@@ -73,6 +74,7 @@ if (!isNewHookSystemUsed()) {
 export type { DiagnosticsChannel } from "./agent/DiagnosticsChannel";
 
 export {
+  withoutInspection,
   setUser,
   track,
   markUnsafe,
@@ -99,6 +101,7 @@ export {
 // Required for ESM / TypeScript default export support
 // e.g. import Zen from '@aikidosec/firewall'; would not work without this, as Zen.setUser would be undefined
 export default {
+  withoutInspection,
   setUser,
   track,
   markUnsafe,
