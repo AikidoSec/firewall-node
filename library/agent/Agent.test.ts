@@ -118,6 +118,7 @@ t.test("it sends started event", async (t) => {
       supportedFeatures: [
         "sidequest",
         "request_count_exclusions",
+        "data_redaction",
         "rate_limit_user_exclusions",
         "idor_protection",
         "packages",
@@ -261,7 +262,7 @@ t.test("when attack detected in blocking mode", async () => {
     operation: "operation",
     payload: "payload",
     stack: "stack",
-    paths: [".nested"],
+    path: [{ type: "object", key: "nested" }],
     metadata: {
       db: "app",
     },
@@ -331,7 +332,7 @@ t.test("when attack detected in detection only mode", async () => {
     operation: "operation",
     payload: "payload",
     stack: "stack",
-    paths: [".nested"],
+    path: [{ type: "object", key: "nested" }],
     metadata: {
       db: "app",
     },
@@ -397,7 +398,7 @@ t.test("it checks if user agent is a string", async () => {
     payload: "payload",
     operation: "operation",
     stack: "stack",
-    paths: [".nested"],
+    path: [{ type: "object", key: "nested" }],
     metadata: {
       db: "app",
     },
@@ -704,7 +705,7 @@ t.test("it logs when failed to report event", async () => {
     },
     operation: "operation",
     stack: "stack",
-    paths: [".nested"],
+    path: [{ type: "object", key: "nested" }],
     payload: "payload",
     metadata: {
       db: "app",
@@ -787,7 +788,7 @@ t.test("when payload is object", async () => {
     operation: "operation",
     payload: { $gt: "" },
     stack: "stack",
-    paths: [".nested"],
+    path: [{ type: "object", key: "nested" }],
     metadata: {
       db: "app",
     },
@@ -815,7 +816,7 @@ t.test("when payload is object", async () => {
     operation: "operation",
     payload: "a".repeat(20000),
     stack: "stack",
-    paths: [".nested"],
+    path: [{ type: "object", key: "nested" }],
     metadata: {
       db: "app",
     },

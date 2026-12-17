@@ -1,6 +1,6 @@
 import { Context } from "../../agent/Context";
 import { Source } from "../../agent/Source";
-import { getPathsToPayload } from "../../helpers/attackPath";
+import { getPathsToPayload, type PathPart } from "../../helpers/attackPath";
 import { extractStringsFromUserInputCached } from "../../helpers/extractStringsFromUserInputCached";
 import { getSourceForUserString } from "../../helpers/getSourceForUserString";
 import { findHostnameInUserInput } from "./findHostnameInUserInput";
@@ -9,7 +9,7 @@ import { isRequestToServiceHostname } from "./isRequestToServiceHostname";
 
 type HostnameLocation = {
   source: Source;
-  pathsToPayload: string[];
+  pathsToPayload: PathPart[][];
   payload: string;
   port: number | undefined;
   hostname: string;

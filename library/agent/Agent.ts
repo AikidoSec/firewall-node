@@ -7,6 +7,8 @@ import { getInstanceHostname } from "../helpers/getInstanceHostname";
 import { getSemverNodeVersion } from "../helpers/getNodeVersion";
 import { ip } from "../helpers/ipAddress";
 import { limitLengthMetadata } from "../helpers/limitLengthMetadata";
+import type { PathPart } from "../helpers/attackPath";
+import { isDataRedactionConfig, redactAttackEvent } from "./DataRedaction";
 import { colorText } from "../helpers/colorText";
 import { RateLimiter } from "../ratelimiting/RateLimiter";
 import { ReportingAPI, ReportingAPIResponse } from "./api/ReportingAPI";
@@ -234,7 +236,7 @@ export class Agent {
     source,
     request,
     stack,
-    paths,
+    path,
     metadata,
     payload,
   }: {
@@ -245,7 +247,7 @@ export class Agent {
     source: Source | undefined;
     request: Context | undefined;
     stack: string;
-    paths: string[];
+    path: PathPart[] | undefined;
     metadata: Record<string, string>;
     payload: unknown;
   }) {
@@ -263,27 +265,27 @@ export class Agent {
         }
       : undefined;
 
-    const attack: DetectedAttack = {
-      type: "detected_attack",
-      time: Date.now(),
-      attack: {
-        module: module,
-        operation: operation,
-        blocked: blocked,
-        path: paths.length > 0 ? paths[0] : "",
-        stack: stack,
-        source: source,
-        metadata: limitLengthMetadata(metadata, 4096),
-        kind: kind,
-        payload:
-          payload !== undefined
-            ? JSON.stringify(payload).substring(0, 4096)
-            : undefined,
-        user: request?.user,
-      },
-      request: attackRequest,
-      agent: this.getAgentInfo(),
-    };
+    const attack: DetectedAttack = redactAttackEvent(
+      this.serviceConfig.getDataRedaction(),
+      {
+        type: "detected_attack",
+        time: Date.now(),
+        attack: {
+          module: module,
+          operation: operation,
+          blocked: blocked,
+          path,
+          stack: stack,
+          source: source,
+          metadata,
+          kind: kind,
+          payload,
+          user: request?.user,
+        },
+        request: attackRequest,
+        agent: this.getAgentInfo(),
+      }
+    );
 
     this.getInspectionStatistics().onDetectedAttack({
       blocked,
@@ -388,6 +390,10 @@ export class Agent {
         this.serviceConfig.updateRequestCountExclusions(
           response.requestCountExclusions
         );
+      }
+
+      if (isDataRedactionConfig(response.dataRedaction)) {
+        this.serviceConfig.updateDataRedaction(response.dataRedaction);
       }
 
       if (Array.isArray(response.enabledFeatures)) {

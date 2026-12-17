@@ -27,7 +27,7 @@ t.test("it detects path traversal from route parameter", async () => {
     operation: "operation",
     kind: "path_traversal",
     source: "routeParams",
-    pathsToPayload: [".path"],
+    pathsToPayload: [[{ type: "object", key: "path" }]],
     metadata: {
       filename: "../file/test.txt",
     },
@@ -92,7 +92,7 @@ t.test("it detects path traversal with URL", async () => {
       operation: "operation",
       kind: "path_traversal",
       source: "routeParams",
-      pathsToPayload: [".path"],
+      pathsToPayload: [[{ type: "object", key: "path" }]],
       metadata: {
         filename: "/file/test.txt",
       },
@@ -111,7 +111,7 @@ t.test("it detects path traversal with Buffer", async () => {
       operation: "operation",
       kind: "path_traversal",
       source: "routeParams",
-      pathsToPayload: [".path"],
+      pathsToPayload: [[{ type: "object", key: "path" }]],
       metadata: {
         filename: "../file/test.txt",
       },
@@ -168,7 +168,7 @@ t.test("it works with control characters removed by new URL", async (t) => {
         operation: "operation",
         kind: "path_traversal",
         source: "query",
-        pathsToPayload: [".q"],
+        pathsToPayload: [[{ type: "object", key: "q" }]],
         metadata: {
           filename: "/etc/passwd",
         },
@@ -202,7 +202,7 @@ t.test("it detects path traversal with non lowercase URL scheme", async () => {
       operation: "operation",
       kind: "path_traversal",
       source: "query",
-      pathsToPayload: [".file"],
+      pathsToPayload: [[{ type: "object", key: "file" }]],
       metadata: {
         filename: "/file/test.txt",
       },
@@ -233,7 +233,7 @@ t.test("it detects path traversal with non lowercase URL scheme", async () => {
       operation: "operation",
       kind: "path_traversal",
       source: "query",
-      pathsToPayload: [".file"],
+      pathsToPayload: [[{ type: "object", key: "file" }]],
       metadata: {
         filename: "/file/test.txt",
       },
@@ -264,7 +264,7 @@ t.test("it detects path traversal with non lowercase URL scheme", async () => {
       operation: "operation",
       kind: "path_traversal",
       source: "query",
-      pathsToPayload: [".file"],
+      pathsToPayload: [[{ type: "object", key: "file" }]],
       metadata: {
         filename: "/file/test.txt",
       },
@@ -294,7 +294,7 @@ t.test("it detects path traversal with non lowercase URL scheme", async () => {
       operation: "operation",
       kind: "path_traversal",
       source: "query",
-      pathsToPayload: [".file"],
+      pathsToPayload: [[{ type: "object", key: "file" }]],
       metadata: {
         filename: "/file/Test.txt",
       },
@@ -329,7 +329,7 @@ t.test(
         operation: "operation",
         kind: "path_traversal",
         source: "query",
-        pathsToPayload: [".file"],
+        pathsToPayload: [[{ type: "object", key: "file" }]],
         metadata: {
           filename: "/file/test.txt",
         },
@@ -360,7 +360,7 @@ t.test(
         operation: "operation",
         kind: "path_traversal",
         source: "query",
-        pathsToPayload: [".file"],
+        pathsToPayload: [[{ type: "object", key: "file" }]],
         metadata: {
           filename: "/file/test.txt",
         },
@@ -391,7 +391,7 @@ t.test(
         operation: "operation",
         kind: "path_traversal",
         source: "query",
-        pathsToPayload: [".file"],
+        pathsToPayload: [[{ type: "object", key: "file" }]],
         metadata: {
           filename: "/file/test.txt",
         },
@@ -422,7 +422,7 @@ t.test(
         operation: "operation",
         kind: "path_traversal",
         source: "query",
-        pathsToPayload: [".file"],
+        pathsToPayload: [[{ type: "object", key: "file" }]],
         metadata: {
           filename: "/file/test.txt",
         },
@@ -453,7 +453,7 @@ t.test(
         operation: "operation",
         kind: "path_traversal",
         source: "query",
-        pathsToPayload: [".file"],
+        pathsToPayload: [[{ type: "object", key: "file" }]],
         metadata: {
           filename: "/file/test.txt",
         },
@@ -493,7 +493,7 @@ t.test(
           operation: "operation",
           kind: "path_traversal",
           source: "query",
-          pathsToPayload: [".file"],
+          pathsToPayload: [[{ type: "object", key: "file" }]],
           metadata: {
             filename: "/var/www/etc/passwd",
           },

@@ -102,7 +102,7 @@ t.test("using $gt in query parameter", async (t) => {
     {
       injection: true,
       source: "query",
-      pathsToPayload: [".title"],
+      pathsToPayload: [[{ type: "object", key: "title" }]],
       payload: { $gt: "" },
     }
   );
@@ -135,7 +135,7 @@ t.test("using $ne in body", async (t) => {
     {
       injection: true,
       source: "body",
-      pathsToPayload: [".title"],
+      pathsToPayload: [[{ type: "object", key: "title" }]],
       payload: { $ne: null },
     }
   );
@@ -154,7 +154,7 @@ t.test("using $ne in body (different name)", async (t) => {
     {
       injection: true,
       source: "body",
-      pathsToPayload: [".title"],
+      pathsToPayload: [[{ type: "object", key: "title" }]],
       payload: { $ne: null },
     }
   );
@@ -173,7 +173,7 @@ t.test("using $ne in headers with different name", async (t) => {
     {
       injection: true,
       source: "body",
-      pathsToPayload: [".title"],
+      pathsToPayload: [[{ type: "object", key: "title" }]],
       payload: { $ne: null },
     }
   );
@@ -199,7 +199,7 @@ t.test("using $ne inside $and", async (t) => {
     {
       injection: true,
       source: "body",
-      pathsToPayload: [".title"],
+      pathsToPayload: [[{ type: "object", key: "title" }]],
       payload: { $ne: null },
     }
   );
@@ -225,7 +225,7 @@ t.test("using $ne inside $or", async (t) => {
     {
       injection: true,
       source: "body",
-      pathsToPayload: [".title"],
+      pathsToPayload: [[{ type: "object", key: "title" }]],
       payload: { $ne: null },
     }
   );
@@ -251,7 +251,7 @@ t.test("using $ne inside $nor", async (t) => {
     {
       injection: true,
       source: "body",
-      pathsToPayload: [".title"],
+      pathsToPayload: [[{ type: "object", key: "title" }]],
       payload: { $ne: null },
     }
   );
@@ -272,7 +272,7 @@ t.test("using $ne inside $not", async (t) => {
     {
       injection: true,
       source: "body",
-      pathsToPayload: [".title"],
+      pathsToPayload: [[{ type: "object", key: "title" }]],
       payload: { $ne: null },
     }
   );
@@ -293,7 +293,12 @@ t.test("using $ne nested in body", async (t) => {
     {
       injection: true,
       source: "body",
-      pathsToPayload: [".nested.nested"],
+      pathsToPayload: [
+        [
+          { type: "object", key: "nested" },
+          { type: "object", key: "nested" },
+        ],
+      ],
       payload: { $ne: null },
     }
   );
@@ -325,7 +330,13 @@ t.test("using $ne in JWT in headers", async (t) => {
     {
       injection: true,
       source: "headers",
-      pathsToPayload: [".Authorization<jwt>.username"],
+      pathsToPayload: [
+        [
+          { type: "object", key: "Authorization" },
+          { type: "jwt" },
+          { type: "object", key: "username" },
+        ],
+      ],
       payload: { $ne: null },
     }
   );
@@ -357,7 +368,13 @@ t.test("using $ne in JWT in bearer header", async (t) => {
     {
       injection: true,
       source: "headers",
-      pathsToPayload: [".Authorization<jwt>.username"],
+      pathsToPayload: [
+        [
+          { type: "object", key: "Authorization" },
+          { type: "jwt" },
+          { type: "object", key: "username" },
+        ],
+      ],
       payload: { $ne: null },
     }
   );
@@ -389,7 +406,13 @@ t.test("using $ne in JWT in cookies", async (t) => {
     {
       injection: true,
       source: "cookies",
-      pathsToPayload: [".session<jwt>.username"],
+      pathsToPayload: [
+        [
+          { type: "object", key: "session" },
+          { type: "jwt" },
+          { type: "object", key: "username" },
+        ],
+      ],
       payload: { $ne: null },
     }
   );
@@ -427,7 +450,7 @@ t.test("using $gt in query parameter", async (t) => {
     {
       injection: true,
       source: "query",
-      pathsToPayload: [".age"],
+      pathsToPayload: [[{ type: "object", key: "age" }]],
       payload: { $gt: "21" },
     }
   );
@@ -446,7 +469,7 @@ t.test("using $gt and $lt in query parameter", async (t) => {
     {
       injection: true,
       source: "body",
-      pathsToPayload: [".age"],
+      pathsToPayload: [[{ type: "object", key: "age" }]],
       payload: { $gt: "21", $lt: "100" },
     }
   );
@@ -465,7 +488,7 @@ t.test("using $gt and $lt in query parameter (different name)", async (t) => {
     {
       injection: true,
       source: "body",
-      pathsToPayload: [".age"],
+      pathsToPayload: [[{ type: "object", key: "age" }]],
       payload: { $gt: "21", $lt: "100" },
     }
   );
@@ -492,7 +515,13 @@ t.test("using $gt and $lt in query parameter (nested)", async (t) => {
     {
       injection: true,
       source: "body",
-      pathsToPayload: [".nested.nested.age"],
+      pathsToPayload: [
+        [
+          { type: "object", key: "nested" },
+          { type: "object", key: "nested" },
+          { type: "object", key: "age" },
+        ],
+      ],
       payload: { $gt: "21", $lt: "100" },
     }
   );
@@ -521,7 +550,7 @@ t.test("using $gt and $lt in query parameter (root)", async (t) => {
     {
       injection: true,
       source: "body",
-      pathsToPayload: ["."],
+      pathsToPayload: [[]],
       payload: { $and: [{ someAgeField: { $gt: "21", $lt: "100" } }] },
     }
   );
@@ -550,7 +579,7 @@ t.test("$where", async (t) => {
     {
       injection: true,
       source: "body",
-      pathsToPayload: ["."],
+      pathsToPayload: [[]],
       payload: {
         $and: [
           {
@@ -583,7 +612,7 @@ t.test("array body", async (t) => {
     {
       injection: true,
       source: "body",
-      pathsToPayload: [".[0]"],
+      pathsToPayload: [[{ type: "array", index: 0 }]],
       payload: { $where: "sleep(1000)" },
     }
   );
@@ -656,7 +685,7 @@ t.test("it flags pipeline aggregations", async () => {
     {
       injection: true,
       source: "body",
-      pathsToPayload: [".[0]"],
+      pathsToPayload: [[{ type: "array", index: 0 }]],
       payload: {
         $lookup: {
           from: "users",
@@ -696,7 +725,7 @@ t.test("it flags pipeline aggregations", async () => {
     {
       injection: true,
       source: "body",
-      pathsToPayload: [".username"],
+      pathsToPayload: [[{ type: "object", key: "username" }]],
       payload: {
         $gt: "",
       },
@@ -746,7 +775,7 @@ t.test("detects root injection", async () => {
     {
       injection: true,
       source: "body",
-      pathsToPayload: ["."],
+      pathsToPayload: [[]],
       payload: { $where: "test" },
     }
   );
@@ -766,7 +795,7 @@ t.test("detects injection", async () => {
     {
       injection: true,
       source: "body",
-      pathsToPayload: [".test"],
+      pathsToPayload: [[{ type: "object", key: "test" }]],
       payload: { $ne: "" },
     }
   );
@@ -802,7 +831,7 @@ t.test("$where js inject sleep", async (t) => {
     {
       injection: true,
       source: "body",
-      pathsToPayload: [".name"],
+      pathsToPayload: [[{ type: "object", key: "name" }]],
       payload: { $where: "this.name === 'a' && sleep(2000) && 'b'" },
     }
   );
@@ -837,7 +866,7 @@ t.test("$where js inject with array in request", async (t) => {
     {
       injection: true,
       source: "query",
-      pathsToPayload: [".name"],
+      pathsToPayload: [[{ type: "object", key: "name" }]],
       payload: { $where: "this.name === 'a' /*,*/ && sleep(2000) && 'b'" },
     }
   );
@@ -858,7 +887,7 @@ t.test("$where js inject with array in request in nested field", async (t) => {
     {
       injection: true,
       source: "query",
-      pathsToPayload: [".name"],
+      pathsToPayload: [[{ type: "object", key: "name" }]],
       payload: { $where: "this.name === 'a' /*,*/ && sleep(2000) && 'b'" },
     }
   );
@@ -879,7 +908,7 @@ t.test(
       {
         injection: true,
         source: "body",
-        pathsToPayload: [".username"],
+        pathsToPayload: [[{ type: "object", key: "username" }]],
         payload: { $ne: null, $exists: true },
       }
     );
@@ -901,7 +930,7 @@ t.test(
       {
         injection: true,
         source: "body",
-        pathsToPayload: [".username"],
+        pathsToPayload: [[{ type: "object", key: "username" }]],
         payload: { $exists: true, $gt: "" },
       }
     );
@@ -940,7 +969,12 @@ t.test(
       {
         injection: true,
         source: "body",
-        pathsToPayload: [".field.$elemMatch"],
+        pathsToPayload: [
+          [
+            { type: "object", key: "field" },
+            { type: "object", key: "$elemMatch" },
+          ],
+        ],
         payload: { $gt: 5 },
       }
     );
@@ -1079,7 +1113,7 @@ t.test("__proto__ keys in user input do not pollute prototypes", async (t) => {
     {
       injection: true,
       source: "body",
-      pathsToPayload: ["."],
+      pathsToPayload: [[]],
       payload: { $ne: null },
     }
   );

@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "util";
 import { Context } from "../../agent/Context";
 import { Source, SOURCES } from "../../agent/Source";
-import { buildPathToPayload, PathPart } from "../../helpers/attackPath";
+import type { PathPart } from "../../helpers/attackPath";
 import { isPlainObject } from "../../helpers/isPlainObject";
 import { tryDecodeAsJWT } from "../../helpers/tryDecodeAsJWT";
 import { detectDbJsInjection } from "../js-injection/detectDbJsInjection";
@@ -14,7 +14,7 @@ function matchFilterPartInUser(
   filterPart: Record<string, unknown>,
   pathToPayload: PathPart[] = [],
   depth = 0
-): { match: false } | { match: true; pathToPayload: string } {
+): { match: false } | { match: true; pathToPayload: PathPart[] } {
   if (depth > MAX_DEPTH) {
     return { match: false };
   }
@@ -24,7 +24,7 @@ function matchFilterPartInUser(
     if (detectDbJsInjection(userInput, filterPart)) {
       return {
         match: true,
-        pathToPayload: buildPathToPayload(pathToPayload),
+        pathToPayload,
       };
     }
 
@@ -42,7 +42,7 @@ function matchFilterPartInUser(
   if (isPlainObject(userInput)) {
     const filteredInput = removeKeysThatDontStartWithDollarSign(userInput);
     if (isUserOperatorsSubsetOf(filteredInput, filterPart)) {
-      return { match: true, pathToPayload: buildPathToPayload(pathToPayload) };
+      return { match: true, pathToPayload };
     }
 
     for (const key in userInput) {
@@ -128,7 +128,9 @@ function findFilterPartWithOperators(
   userInput: unknown,
   partOfFilter: unknown,
   depth = 0
-): { found: false } | { found: true; pathToPayload: string; payload: unknown } {
+):
+  | { found: false }
+  | { found: true; pathToPayload: PathPart[]; payload: unknown } {
   if (depth > MAX_DEPTH) {
     return { found: false };
   }
@@ -185,7 +187,7 @@ type DetectionResult =
   | {
       injection: true;
       source: Source;
-      pathsToPayload: string[];
+      pathsToPayload: PathPart[][];
       payload: unknown;
     }
   | { injection: false };

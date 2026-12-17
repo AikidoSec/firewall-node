@@ -21,7 +21,7 @@ const attack: AttackResult = {
   operation: "pg.query",
   kind: "sql_injection",
   source: "body",
-  pathsToPayload: [".id"],
+  pathsToPayload: [[{ type: "object", key: "id" }]],
   metadata: { sql: "SELECT 1" },
   payload: "1' -- ",
 };

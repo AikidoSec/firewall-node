@@ -1,4 +1,5 @@
 import { resolve } from "path";
+import { buildPathToPayload } from "../../helpers/attackPath";
 import { cleanupStackTrace } from "../../helpers/cleanupStackTrace";
 import { escapeHTML } from "../../helpers/escapeHTML";
 import type { Agent } from "../Agent";
@@ -78,7 +79,7 @@ export function onInspectionInterceptorResult(
     if (agent.shouldBlock()) {
       throw cleanError(
         new Error(
-          `Zen has blocked ${attackKindHumanName(result.kind)}: ${result.operation}(...) originating from ${result.source}${escapeHTML((result.pathsToPayload || []).join())}`
+          `Zen has blocked ${attackKindHumanName(result.kind)}: ${result.operation}(...) originating from ${result.source}${escapeHTML((result.pathsToPayload || []).map(buildPathToPayload).join())}`
         )
       );
     }
@@ -114,7 +115,7 @@ function reportAttack(
     source: attack.source,
     blocked: agent.shouldBlock(),
     stack: cleanupStackTrace(stack, libraryRoot),
-    paths: attack.pathsToPayload,
+    path: attack.pathsToPayload[0],
     metadata: attack.metadata,
     request: context,
     payload: attack.payload,

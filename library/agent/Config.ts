@@ -1,4 +1,5 @@
 import type { IPMatcher } from "../helpers/ip-matcher/createIPMatcher";
+import type { DataRedactionConfig } from "./DataRedaction";
 
 export type EndpointConfig = {
   method: string;
@@ -39,4 +40,5 @@ export type Config = {
   domains?: Domain[];
   enabledFeatures?: string[];
   requestCountExclusions?: RequestCountExclusions;
+  dataRedaction?: DataRedactionConfig;
 };
