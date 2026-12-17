@@ -1,3 +1,5 @@
+/* oxlint-disable no-console */
+
 import * as t from "tap";
 import Zen from "../../index";
 import { runWithContext } from "../Context";
@@ -5,6 +7,28 @@ import { Path } from "../../sinks/Path";
 import { createTestAgent } from "../../helpers/createTestAgent";
 import { ReportingAPIForTesting } from "../api/ReportingAPIForTesting";
 import { Token } from "../api/Token";
+
+t.test(
+  "withoutInspection warns once and returns non-functions unchanged",
+  (t) => {
+    const originalWarn = console.warn;
+    const warnings: string[] = [];
+    console.warn = (message: string) => warnings.push(message);
+
+    try {
+      const value = {};
+      // @ts-expect-error Testing invalid input from JavaScript
+      t.equal(Zen.withoutInspection(value), value);
+      // @ts-expect-error Testing invalid input from JavaScript
+      t.equal(Zen.withoutInspection(null), null);
+      t.equal(warnings.length, 1);
+      t.match(warnings[0], "Expected a function");
+    } finally {
+      console.warn = originalWarn;
+    }
+    t.end();
+  }
+);
 
 t.test(
   "withoutInspection skips attack checks without suppressing custom events",

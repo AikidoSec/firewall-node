@@ -13,10 +13,10 @@ Use `Zen.withoutInspection()` for a confirmed false positive in a small block of
 
 This skips the same checks as turning off protection for a route in the dashboard, including outbound hostname rules and IDOR checks. Zen still counts the request, applies rate limits, and tracks custom events. Unlike [`Zen.bypassRequest()`](./bypassRequest.md), it does not bypass the request.
 
-The wrapper returns the callback's result. If an operation starts only when you await it, await it inside the callback so it runs in the same scope:
+The wrapper returns the callback's result. If you use a lazy query builder like Drizzle, await the query inside the callback. Returning the builder directly leaves the query unexecuted until you await it outside the scope.
 
 ```js
-const result = await Zen.withoutInspection(async () => {
-  return await runTrustedOperation();
+const rows = await Zen.withoutInspection(async () => {
+  return await db.select().from(products);
 });
 ```
