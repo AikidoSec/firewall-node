@@ -1345,6 +1345,7 @@ t.test("it does not fetch blocked IPs if serverless", async () => {
 
   t.same(agent.getConfig().isAllowedIPAddress("1.3.2.4"), {
     allowed: true,
+    checked: false,
   });
 
   t.same(
@@ -1416,9 +1417,11 @@ t.test("it only allows some IP addresses", async () => {
 
   t.same(agent.getConfig().isAllowedIPAddress("1.2.3.4"), {
     allowed: false,
+    checked: true,
   });
   t.same(agent.getConfig().isAllowedIPAddress("4.3.2.1"), {
     allowed: true,
+    checked: true,
   });
 });
 
@@ -1451,6 +1454,50 @@ t.test("it includes agent's own package in heartbeat", async () => {
       ],
     },
   ]);
+
+  clock.uninstall();
+});
+
+t.test("it sends list hits in heartbeat stats", async () => {
+  const clock = FakeTimers.install();
+
+  const api = new ReportingAPIForTesting();
+  const agent = createTestAgent({
+    api,
+    logger: new LoggerNoop(),
+    token: new Token("123"),
+    suppressConsoleLog: false,
+  });
+  agent.start([]);
+
+  const stats = agent.getInspectionStatistics();
+  stats.onIPAddressMatches(["monitored/list"], ["blocked/list"]);
+  stats.onUserAgentMatches(["ai_data_scrapers"], true);
+  stats.onIPAllowlistCheck({ allowed: false });
+
+  api.clear();
+  await agent.flushStats(1000);
+
+  const [heartbeat] = api.getEvents();
+  t.match(heartbeat, {
+    type: "heartbeat",
+    stats: {
+      lists: {
+        ip: {
+          "monitored/list": { blocked: 0, monitored: 1 },
+          "blocked/list": { blocked: 1, monitored: 0 },
+        },
+        userAgent: { ai_data_scrapers: { blocked: 1, monitored: 0 } },
+        ipAllowlist: { allowed: 0, blocked: 1 },
+      },
+    },
+  });
+  t.notOk(
+    "userAgents" in (heartbeat as { stats: object }).stats ||
+      "ipAddresses" in (heartbeat as { stats: object }).stats
+  );
+
+  t.same(stats.getStats().lists, { ip: {}, userAgent: {} });
 
   clock.uninstall();
 });

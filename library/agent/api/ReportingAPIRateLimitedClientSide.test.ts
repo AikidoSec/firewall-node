@@ -200,12 +200,7 @@ function generateHeartbeatEvent(): Event {
           total: 0,
         },
       },
-      userAgents: {
-        breakdown: {},
-      },
-      ipAddresses: {
-        breakdown: {},
-      },
+      lists: { ip: {}, userAgent: {} },
     },
     agent: {
       version: "1.0.0",

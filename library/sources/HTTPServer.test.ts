@@ -767,11 +767,9 @@ t.test("it blocks IP address", async (t) => {
           "Your IP address is blocked due to geo restrictions. (Your IP: 9.9.9.9)"
         );
         t.equal(response2.statusCode, 200);
-        t.equal(
-          agent.getInspectionStatistics().getStats().ipAddresses.breakdown[
-            "monitored_list"
-          ],
-          1
+        t.same(
+          agent.getInspectionStatistics().getStats().lists.ip["monitored_list"],
+          { blocked: 0, monitored: 1 }
         );
         for (const ip of ["5.6.7.90", "5.6.7.91"]) {
           const response = await fetch({

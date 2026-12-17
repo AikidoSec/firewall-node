@@ -2,6 +2,19 @@ import { APISpec } from "../api-discovery/getApiInfo";
 import { Kind } from "../Attack";
 import { Source } from "../Source";
 
+export type ListHitCounts = {
+  blocked: number;
+  monitored: number;
+};
+
+export type ListHits = {
+  // Key = list key from the lists response, e.g. "tor/exit_nodes"
+  ip: Record<string, ListHitCounts>;
+  // Key = `userAgentDetails[].key`, e.g. "claudebot"
+  userAgent: Record<string, ListHitCounts>;
+  ipAllowlist?: { allowed: number; blocked: number };
+};
+
 export type AgentInfo = {
   dryMode: boolean;
   hostname: string;
@@ -107,12 +120,7 @@ type Heartbeat = {
         blocked: number;
       };
     };
-    userAgents: {
-      breakdown: Record<string, number>;
-    };
-    ipAddresses: {
-      breakdown: Record<string, number>;
-    };
+    lists: ListHits;
   };
   ai: {
     provider: string;

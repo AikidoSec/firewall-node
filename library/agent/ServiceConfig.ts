@@ -310,21 +310,21 @@ export class ServiceConfig {
       .map((list) => list.key);
   }
 
-  isAllowedIPAddress(ip: string): { allowed: boolean } {
+  isAllowedIPAddress(ip: string): { allowed: boolean; checked: boolean } {
     if (this.allowedIPAddresses.length < 1) {
-      return { allowed: true };
+      return { allowed: true, checked: false };
     }
 
     // Always allow access from local IP addresses
     if (isPrivateIP(ip)) {
-      return { allowed: true };
+      return { allowed: true, checked: false };
     }
 
     const allowlist = this.allowedIPAddresses.find((list) =>
       list.allowlist.hasWithMappedCheck(ip)
     );
 
-    return { allowed: !!allowlist };
+    return { allowed: !!allowlist, checked: true };
   }
 
   updateConfig(

@@ -105,15 +105,11 @@ t.test("it tracks monitored user agents", async () => {
         t.equal(response2.statusCode, 200);
         t.equal(response3.statusCode, 200);
         const stats = agent.getInspectionStatistics().getStats();
-        t.same(stats.userAgents, {
-          breakdown: {
-            ai_data_scrapers: 1,
-            google_extended: 1,
-          },
+        t.same(stats.lists.userAgent, {
+          ai_data_scrapers: { blocked: 0, monitored: 1 },
+          google_extended: { blocked: 0, monitored: 1 },
         });
-        t.same(stats.ipAddresses, {
-          breakdown: {},
-        });
+        t.same(stats.lists.ip, {});
         server.close();
         resolve();
       });
@@ -150,13 +146,9 @@ t.test("it tracks monitored IP addresses", async () => {
         t.equal(response1.statusCode, 200);
         t.equal(response2.statusCode, 200);
         const stats = agent.getInspectionStatistics().getStats();
-        t.same(stats.userAgents, {
-          breakdown: {},
-        });
-        t.same(stats.ipAddresses, {
-          breakdown: {
-            "known_threat_actors/public_scanners": 1,
-          },
+        t.same(stats.lists.userAgent, {});
+        t.same(stats.lists.ip, {
+          "known_threat_actors/public_scanners": { blocked: 0, monitored: 1 },
         });
         server.close();
         resolve();
@@ -201,18 +193,12 @@ t.test("it only counts once if multiple listeners", async () => {
           timeoutInMS: 500,
         }),
       ]).then(() => {
-        const { userAgents, ipAddresses } = agent
-          .getInspectionStatistics()
-          .getStats();
-        t.same(userAgents, {
-          breakdown: {
-            ai_data_scrapers: 2,
-          },
+        const { lists } = agent.getInspectionStatistics().getStats();
+        t.same(lists.userAgent, {
+          ai_data_scrapers: { blocked: 0, monitored: 2 },
         });
-        t.same(ipAddresses, {
-          breakdown: {
-            "known_threat_actors/public_scanners": 2,
-          },
+        t.same(lists.ip, {
+          "known_threat_actors/public_scanners": { blocked: 0, monitored: 2 },
         });
         server.close();
         resolve();

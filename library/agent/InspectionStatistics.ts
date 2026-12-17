@@ -1,4 +1,4 @@
-import { OperationKind } from "./api/Event";
+import type { ListHitCounts, ListHits, OperationKind } from "./api/Event";
 
 type OperationStats = {
   kind: OperationKind;
@@ -9,17 +9,6 @@ type OperationStats = {
     total: number;
     blocked: number;
   };
-};
-
-type UserAgentBotKey = string;
-type IPListKey = string;
-
-type UserAgentStats = {
-  breakdown: Record<UserAgentBotKey, number>;
-};
-
-type IPAddressStats = {
-  breakdown: Record<IPListKey, number>;
 };
 
 export class InspectionStatistics {
@@ -47,12 +36,9 @@ export class InspectionStatistics {
       blocked: 0,
     },
   };
-  private userAgents: UserAgentStats = {
-    breakdown: {},
-  };
-  private ipAddresses: IPAddressStats = {
-    breakdown: {},
-  };
+  private ipLists = new Map<string, ListHitCounts>();
+  private userAgentLists = new Map<string, ListHitCounts>();
+  private ipAllowlist = { allowed: 0, blocked: 0 };
 
   isEmpty() {
     return (
@@ -74,12 +60,9 @@ export class InspectionStatistics {
         blocked: 0,
       },
     };
-    this.userAgents = {
-      breakdown: {},
-    };
-    this.ipAddresses = {
-      breakdown: {},
-    };
+    this.ipLists = new Map();
+    this.userAgentLists = new Map();
+    this.ipAllowlist = { allowed: 0, blocked: 0 };
     this.startedAt = Date.now();
   }
 
@@ -99,12 +82,7 @@ export class InspectionStatistics {
         blocked: number;
       };
     };
-    userAgents: {
-      breakdown: Record<string, number>;
-    };
-    ipAddresses: {
-      breakdown: Record<string, number>;
-    };
+    lists: ListHits;
   } {
     const operations: Record<string, OperationStats> = {};
     for (const operation in this.operations) {
@@ -125,9 +103,21 @@ export class InspectionStatistics {
       operations: operations,
       startedAt: this.startedAt,
       requests: this.requests,
-      userAgents: this.userAgents,
-      ipAddresses: this.ipAddresses,
+      lists: this.getListHits(),
     };
+  }
+
+  private getListHits(): ListHits {
+    const { allowed, blocked } = this.ipAllowlist;
+    const lists: ListHits = {
+      ip: Object.fromEntries(this.ipLists),
+      userAgent: Object.fromEntries(this.userAgentLists),
+    };
+    if (allowed > 0 || blocked > 0) {
+      lists.ipAllowlist = { allowed, blocked };
+    }
+
+    return lists;
   }
 
   private ensureOperationStats(operation: string, kind: OperationKind) {
@@ -162,24 +152,40 @@ export class InspectionStatistics {
     }
   }
 
-  onIPAddressMatches(matches: IPListKey[]) {
-    matches.forEach((key) => {
-      if (!this.ipAddresses.breakdown[key]) {
-        this.ipAddresses.breakdown[key] = 0;
-      }
-
-      this.ipAddresses.breakdown[key] += 1;
-    });
+  onIPAddressMatches(monitoredKeys: string[], blockedKeys: string[]) {
+    this.addHits(this.ipLists, monitoredKeys, "monitored");
+    this.addHits(this.ipLists, blockedKeys, "blocked");
   }
 
-  onUserAgentMatches(matches: UserAgentBotKey[]) {
-    matches.forEach((key) => {
-      if (!this.userAgents.breakdown[key]) {
-        this.userAgents.breakdown[key] = 0;
-      }
+  onUserAgentMatches(matches: string[], blocked: boolean) {
+    this.addHits(
+      this.userAgentLists,
+      matches,
+      blocked ? "blocked" : "monitored"
+    );
+  }
 
-      this.userAgents.breakdown[key] += 1;
-    });
+  private addHits(
+    target: Map<string, ListHitCounts>,
+    keys: string[],
+    field: keyof ListHitCounts
+  ) {
+    for (const key of keys) {
+      let counts = target.get(key);
+      if (!counts) {
+        counts = { blocked: 0, monitored: 0 };
+        target.set(key, counts);
+      }
+      counts[field] += 1;
+    }
+  }
+
+  onIPAllowlistCheck({ allowed }: { allowed: boolean }) {
+    if (allowed) {
+      this.ipAllowlist.allowed += 1;
+    } else {
+      this.ipAllowlist.blocked += 1;
+    }
   }
 
   onAbortedRequest() {
