@@ -76,5 +76,37 @@ t.test(
     }
 
     t.ok(eventCount > 0, "Should receive at least one stream event");
+
+    if (isAIProviderTrafficCaptureEnabled()) {
+      const toolResult = await client.messages.create({
+        max_tokens: 1024,
+        messages: [{ role: "user", content: "What is the weather in Paris?" }],
+        model: "claude-haiku-5-5",
+        tools: [
+          {
+            name: "get_weather",
+            description: "Get the current weather for a city",
+            input_schema: {
+              type: "object",
+              properties: { city: { type: "string" } },
+              required: ["city"],
+            },
+          },
+        ],
+        tool_choice: { type: "tool", name: "get_weather" },
+      });
+
+      t.same(toolResult.stop_reason, "tool_use");
+      t.same(agent.getAIStatistics().getToolStats(), [
+        {
+          provider: new URL(
+            process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.com"
+          ).origin,
+          model: toolResult.model,
+          name: "get_weather",
+          calls: 1,
+        },
+      ]);
+    }
   }
 );

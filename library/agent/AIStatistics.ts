@@ -9,10 +9,13 @@ type AIProviderStats = {
     cacheRead: number;
     cacheWrite: number;
   };
+  tools: Map<string, number>;
 };
 
 const MAX_MODEL_LENGTH = 256;
+export const MAX_TOOL_NAME_LENGTH = 256;
 const MAX_DISTINCT_ENTRIES = 500;
+const MAX_DISTINCT_TOOLS_PER_ENTRY = 100;
 
 export class AIStatistics {
   private calls: Map<string, AIProviderStats> = new Map();
@@ -39,6 +42,7 @@ export class AIStatistics {
           cacheRead: 0,
           cacheWrite: 0,
         },
+        tools: new Map(),
       });
     }
 
@@ -52,6 +56,7 @@ export class AIStatistics {
     outputTokens,
     cacheReadTokens = 0,
     cacheWriteTokens = 0,
+    toolCalls = [],
   }: {
     provider: string;
     model: string;
@@ -59,6 +64,7 @@ export class AIStatistics {
     outputTokens: number;
     cacheReadTokens?: number;
     cacheWriteTokens?: number;
+    toolCalls?: string[];
   }) {
     if (!provider || !model) {
       return;
@@ -82,6 +88,18 @@ export class AIStatistics {
     providerStats.tokens.total += inputTokens + outputTokens;
     providerStats.tokens.cacheRead += cacheReadTokens;
     providerStats.tokens.cacheWrite += cacheWriteTokens;
+
+    for (const name of toolCalls) {
+      if (!name || name.length > MAX_TOOL_NAME_LENGTH) {
+        continue;
+      }
+      const count = providerStats.tools.get(name);
+      if (count !== undefined) {
+        providerStats.tools.set(name, count + 1);
+      } else if (providerStats.tools.size < MAX_DISTINCT_TOOLS_PER_ENTRY) {
+        providerStats.tools.set(name, 1);
+      }
+    }
   }
 
   getStats() {
@@ -99,6 +117,17 @@ export class AIStatistics {
         },
       };
     });
+  }
+
+  getToolStats() {
+    return Array.from(this.calls.values()).flatMap((stats) =>
+      Array.from(stats.tools, ([name, calls]) => ({
+        provider: stats.provider,
+        model: stats.model,
+        name,
+        calls,
+      }))
+    );
   }
 
   reset() {

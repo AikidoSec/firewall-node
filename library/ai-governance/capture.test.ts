@@ -25,6 +25,21 @@ const jsonBody = JSON.stringify({
   choices: [{ message: { role: "assistant", content: "Hi 👋" } }],
   usage: { prompt_tokens: 10, completion_tokens: 5 },
 });
+const toolsBody = JSON.stringify({
+  model,
+  choices: [
+    {
+      message: {
+        role: "assistant",
+        tool_calls: [
+          { type: "function", function: { name: "search", arguments: "{}" } },
+          { type: "function", function: { name: "search", arguments: "{}" } },
+        ],
+      },
+    },
+  ],
+  usage: { prompt_tokens: 10, completion_tokens: 5 },
+});
 const bedrockModel = "anthropic.claude-sonnet-4-20250514-v1:0";
 const bedrockBody = JSON.stringify({
   output: { message: { role: "assistant", content: [{ text: "Hi 👋" }] } },
@@ -40,6 +55,8 @@ const server = http.createServer((req, res) => {
       res.write(jsonBody.slice(0, 10));
     } else if (req.url?.includes("invalid")) {
       res.end('{"model":');
+    } else if (req.url?.includes("tools")) {
+      res.end(toolsBody);
     } else if (req.url?.endsWith("/converse")) {
       res.end(bedrockBody);
     } else {
@@ -294,5 +311,38 @@ t.test(
     } finally {
       agent.getAIStatistics().onAICall = original;
     }
+  }
+);
+
+t.test(
+  "it reports tool calls without changing the response",
+  { skip },
+  async (t) => {
+    const url = `http://127.0.0.1:${port}/tools/v1/chat/completions`;
+    const expectedTools = [
+      { provider: new URL(url).origin, model, name: "search", calls: 2 },
+    ];
+
+    const response = await fetch(url, { method: "POST" });
+    t.equal(await response.text(), toolsBody);
+    t.same(agent.getAIStatistics().getToolStats(), expectedTools, "fetch");
+    agent.getAIStatistics().reset();
+
+    const undici = require("undici-v7") as typeof import("undici-v7");
+    const undiciResponse = await undici.request(url, { method: "POST" });
+    t.equal(await undiciResponse.body.text(), toolsBody);
+    t.same(agent.getAIStatistics().getToolStats(), expectedTools, "undici");
+    agent.getAIStatistics().reset();
+
+    const httpResponse = await new Promise<IncomingMessage>(
+      (resolve, reject) => {
+        const req = http.request(url, { method: "POST" }, resolve);
+        req.on("error", reject);
+        req.end();
+      }
+    );
+    t.equal(await read(httpResponse), toolsBody);
+    t.same(agent.getAIStatistics().getToolStats(), expectedTools, "http");
+    agent.getAIStatistics().reset();
   }
 );

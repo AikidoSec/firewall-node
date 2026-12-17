@@ -118,6 +118,68 @@ export function createOpenAITests(openAiPkgName: string) {
       }
 
       t.ok(eventCount > 0, "Should receive at least one event from the stream");
+
+      if (isAIProviderTrafficCaptureEnabled()) {
+        agent.getAIStatistics().reset();
+
+        const parameters = {
+          type: "object",
+          properties: { city: { type: "string" } },
+          required: ["city"],
+        };
+
+        const toolResponse = await client.responses.create({
+          model: model,
+          input: "What is the weather in Paris?",
+          tools: [
+            {
+              type: "function",
+              name: "get_weather",
+              description: "Get the current weather for a city",
+              parameters,
+              strict: false,
+            },
+          ],
+          tool_choice: { type: "function", name: "get_weather" },
+        });
+
+        t.ok(toolResponse.output.some((item) => item.type === "function_call"));
+
+        await setTimeout(100);
+
+        const toolCompletion = await client.chat.completions.create({
+          model: model,
+          messages: [{ role: "user", content: "What is the time in Paris?" }],
+          tools: [
+            {
+              type: "function",
+              function: {
+                name: "get_time",
+                description: "Get the current time for a city",
+                parameters,
+              },
+            },
+          ],
+          tool_choice: { type: "function", function: { name: "get_time" } },
+        });
+
+        t.same(toolCompletion.choices[0].finish_reason, "tool_calls");
+
+        t.same(agent.getAIStatistics().getToolStats(), [
+          {
+            provider: getExpectedProvider(),
+            model: toolResponse.model,
+            name: "get_weather",
+            calls: 1,
+          },
+          {
+            provider: getExpectedProvider(),
+            model: toolCompletion.model,
+            name: "get_time",
+            calls: 1,
+          },
+        ]);
+      }
     }
   );
 

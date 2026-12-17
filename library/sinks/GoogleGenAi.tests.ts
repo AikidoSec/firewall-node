@@ -50,7 +50,7 @@ export function createGoogleGenAiTests(versionPkgName: string) {
         };
       };
 
-      const { GoogleGenAI } = require(
+      const { GoogleGenAI, FunctionCallingConfigMode, Type } = require(
         versionPkgName
       ) as typeof import("@google/genai-v2");
 
@@ -169,6 +169,82 @@ export function createGoogleGenAiTests(versionPkgName: string) {
             agent.getAIStatistics().getStats()[1].tokens.output,
           "Total tokens should match input + output"
         );
+
+        if (isAIProviderTrafficCaptureEnabled()) {
+          const toolResponse = await ai.models.generateContent({
+            model: "gemini-2.5-flash-lite",
+            contents: "What is the weather in Paris?",
+            config: {
+              tools: [
+                {
+                  functionDeclarations: [
+                    {
+                      name: "get_weather",
+                      description: "Get the current weather for a city",
+                      parameters: {
+                        type: Type.OBJECT,
+                        properties: { city: { type: Type.STRING } },
+                        required: ["city"],
+                      },
+                    },
+                  ],
+                },
+              ],
+              toolConfig: {
+                functionCallingConfig: {
+                  mode: FunctionCallingConfigMode.ANY,
+                  allowedFunctionNames: ["get_weather"],
+                },
+              },
+            },
+          });
+
+          t.same(toolResponse.functionCalls?.[0]?.name, "get_weather");
+          t.same(agent.getAIStatistics().getToolStats(), [
+            {
+              provider: getExpectedProvider(),
+              model: "gemini-2.5-flash-lite",
+              name: "get_weather",
+              calls: 1,
+            },
+          ]);
+
+          const toolInteraction = await ai.interactions.create({
+            model: "gemini-2.5-flash",
+            input: "What is the weather in Paris?",
+            tools: [
+              {
+                type: "function",
+                name: "get_weather",
+                description: "Get the current weather for a city",
+                parameters: {
+                  type: "object",
+                  properties: { city: { type: "string" } },
+                  required: ["city"],
+                },
+              },
+            ],
+            generation_config: { tool_choice: "any" },
+          });
+
+          t.ok(
+            toolInteraction.steps.some((step) => step.type === "function_call")
+          );
+          t.same(agent.getAIStatistics().getToolStats(), [
+            {
+              provider: getExpectedProvider(),
+              model: "gemini-2.5-flash-lite",
+              name: "get_weather",
+              calls: 1,
+            },
+            {
+              provider: getExpectedProvider(),
+              model: "gemini-2.5-flash",
+              name: "get_weather",
+              calls: 1,
+            },
+          ]);
+        }
       });
     }
   );

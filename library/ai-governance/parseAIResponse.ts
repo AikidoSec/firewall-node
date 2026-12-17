@@ -1,3 +1,4 @@
+import { MAX_TOOL_NAME_LENGTH } from "../agent/AIStatistics";
 import { createSafeObject } from "../helpers/createSafeObject";
 import { isPlainObject } from "../helpers/isPlainObject";
 import { safeDecodeURIComponent } from "../helpers/safeDecodeURIComponent";
@@ -8,7 +9,10 @@ export type AICall = {
   outputTokens: number;
   cacheReadTokens: number;
   cacheWriteTokens: number;
+  toolCalls: string[];
 };
+
+const MAX_TOOL_CALLS = 100;
 
 export function isAIRequestPath(pathname: string): boolean {
   return (
@@ -95,6 +99,7 @@ function parseOpenAIChatCompletion(
     outputTokens,
     cacheReadTokens,
     cacheWriteTokens,
+    toolCalls: openAIChatToolCalls(body),
   });
 }
 
@@ -127,6 +132,7 @@ function parseOpenAIResponse(
     outputTokens,
     cacheReadTokens,
     cacheWriteTokens,
+    toolCalls: openAIResponseToolCalls(body),
   });
 }
 
@@ -155,6 +161,7 @@ function parseAnthropic(
     outputTokens,
     cacheReadTokens,
     cacheWriteTokens,
+    toolCalls: anthropicToolCalls(body),
   });
 }
 
@@ -183,6 +190,7 @@ function parseBedrockConverse(
     outputTokens,
     cacheReadTokens,
     cacheWriteTokens,
+    toolCalls: bedrockConverseToolCalls(body),
   });
 }
 
@@ -210,6 +218,7 @@ function parseGemini(
     outputTokens,
     cacheReadTokens,
     cacheWriteTokens: 0,
+    toolCalls: geminiToolCalls(body),
   });
 }
 
@@ -235,7 +244,126 @@ function parseGeminiInteraction(
       tokens(body.usage, "total_thought_tokens"),
     cacheReadTokens: tokens(body.usage, "total_cached_tokens"),
     cacheWriteTokens: 0,
+    toolCalls: geminiInteractionToolCalls(body),
   });
+}
+
+// https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create
+function openAIChatToolCalls(body: Record<string, unknown>): string[] {
+  const names: string[] = [];
+  for (const choice of ownItems(body, "choices")) {
+    const message = ownObject(choice, "message");
+    if (!message) {
+      continue;
+    }
+    for (const call of ownItems(message, "tool_calls")) {
+      addToolName(
+        names,
+        toolName(ownObject(call, "function")) ??
+          toolName(ownObject(call, "custom"))
+      );
+    }
+    // Deprecated single function call
+    addToolName(names, toolName(ownObject(message, "function_call")));
+  }
+  return names;
+}
+
+// https://developers.openai.com/api/reference/resources/responses/methods/create
+function openAIResponseToolCalls(body: Record<string, unknown>): string[] {
+  const names: string[] = [];
+  for (const item of ownItems(body, "output")) {
+    const type = isPlainObject(item) ? nonEmptyString(item, "type") : undefined;
+    if (type === "function_call" || type === "custom_tool_call") {
+      addToolName(names, toolName(item));
+    }
+  }
+  return names;
+}
+
+// https://platform.claude.com/docs/en/api/messages
+// Also used for Anthropic models on Vertex AI and Bedrock invoke
+function anthropicToolCalls(body: Record<string, unknown>): string[] {
+  const names: string[] = [];
+  for (const block of ownItems(body, "content")) {
+    const type = isPlainObject(block)
+      ? nonEmptyString(block, "type")
+      : undefined;
+    if (type === "tool_use") {
+      addToolName(names, toolName(block));
+    }
+  }
+  return names;
+}
+
+// https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html
+function bedrockConverseToolCalls(body: Record<string, unknown>): string[] {
+  const names: string[] = [];
+  const message = ownObject(ownObject(body, "output"), "message");
+  for (const block of ownItems(message, "content")) {
+    addToolName(names, toolName(ownObject(block, "toolUse")));
+  }
+  return names;
+}
+
+// https://ai.google.dev/api/generate-content
+function geminiToolCalls(body: Record<string, unknown>): string[] {
+  const names: string[] = [];
+  for (const candidate of ownItems(body, "candidates")) {
+    const content = ownObject(candidate, "content");
+    for (const part of ownItems(content, "parts")) {
+      addToolName(names, toolName(ownObject(part, "functionCall")));
+    }
+  }
+  return names;
+}
+
+// https://ai.google.dev/gemini-api/docs/function-calling
+function geminiInteractionToolCalls(body: Record<string, unknown>): string[] {
+  const names: string[] = [];
+  // Current API revisions return `steps`, older ones return `outputs`
+  const steps = ownItems(body, "steps");
+  const items = steps.length > 0 ? steps : ownItems(body, "outputs");
+  for (const item of items) {
+    const type = isPlainObject(item) ? nonEmptyString(item, "type") : undefined;
+    if (type === "function_call") {
+      addToolName(names, toolName(item));
+    }
+  }
+  return names;
+}
+
+function ownObject(
+  obj: unknown,
+  key: string
+): Record<string, unknown> | undefined {
+  if (!isPlainObject(obj) || !Object.hasOwn(obj, key)) {
+    return undefined;
+  }
+  const value = obj[key];
+  return isPlainObject(value) ? value : undefined;
+}
+
+function ownItems(obj: unknown, key: string): unknown[] {
+  if (!isPlainObject(obj) || !Object.hasOwn(obj, key)) {
+    return [];
+  }
+  const value = obj[key];
+  return Array.isArray(value) ? value : [];
+}
+
+function toolName(obj: unknown): string | undefined {
+  if (!isPlainObject(obj)) {
+    return undefined;
+  }
+  const name = nonEmptyString(obj, "name");
+  return name && name.length <= MAX_TOOL_NAME_LENGTH ? name : undefined;
+}
+
+function addToolName(names: string[], name: string | undefined) {
+  if (name && names.length < MAX_TOOL_CALLS) {
+    names.push(name);
+  }
 }
 
 function nonEmptyString(

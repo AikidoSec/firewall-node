@@ -271,3 +271,86 @@ t.test("it bounds untrusted model names", async (t) => {
   const result = stats.getStats();
   t.equal(result.length, 500);
 });
+
+t.test("it counts tool calls per provider, model and name", async () => {
+  const stats = new AIStatistics();
+  const call = { provider: "https://api.openai.com", model: "gpt-4o" };
+
+  stats.onAICall({
+    ...call,
+    inputTokens: 1,
+    outputTokens: 1,
+    toolCalls: ["search", "search", "a:b"],
+  });
+  stats.onAICall({
+    ...call,
+    inputTokens: 1,
+    outputTokens: 1,
+    toolCalls: ["search"],
+  });
+  stats.onAICall({
+    provider: "https://api.openai.com",
+    model: "gpt-4o:search",
+    inputTokens: 1,
+    outputTokens: 1,
+    toolCalls: ["x"],
+  });
+
+  t.same(stats.getToolStats(), [
+    { ...call, name: "search", calls: 3 },
+    { ...call, name: "a:b", calls: 1 },
+    {
+      provider: "https://api.openai.com",
+      model: "gpt-4o:search",
+      name: "x",
+      calls: 1,
+    },
+  ]);
+  t.equal(stats.isEmpty(), false);
+
+  stats.reset();
+  t.same(stats.getToolStats(), []);
+  t.equal(stats.isEmpty(), true);
+});
+
+t.test("it ignores tools of ignored calls and invalid tool names", async () => {
+  const stats = new AIStatistics();
+
+  stats.onAICall({
+    provider: "openai",
+    model: "a".repeat(1000),
+    inputTokens: 1,
+    outputTokens: 1,
+    toolCalls: ["search"],
+  });
+  stats.onAICall({
+    provider: "openai",
+    model: "gpt-4o",
+    inputTokens: 1,
+    outputTokens: 1,
+    toolCalls: ["", "a".repeat(1000)],
+  });
+  t.same(stats.getToolStats(), []);
+});
+
+t.test("it limits the number of distinct tools per model", async () => {
+  const stats = new AIStatistics();
+
+  stats.onAICall({
+    provider: "openai",
+    model: "gpt-4o",
+    inputTokens: 1,
+    outputTokens: 1,
+    toolCalls: Array.from({ length: 2000 }, (_, i) => `tool-${i}`),
+  });
+  t.equal(stats.getToolStats().length, 100);
+
+  stats.onAICall({
+    provider: "openai",
+    model: "gpt-4o",
+    inputTokens: 1,
+    outputTokens: 1,
+    toolCalls: ["tool-0"],
+  });
+  t.equal(stats.getToolStats()[0].calls, 2);
+});
