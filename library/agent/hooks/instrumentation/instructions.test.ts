@@ -16,10 +16,13 @@ import {
   __instrumentInspectArgs,
   __instrumentModifyArgs,
   __instrumentModifyReturnValue,
+  __instrumentPackageLoaded,
+  __instrumentPackageWrapped,
 } from "./injectedFunctions";
 import { createTestAgent } from "../../../helpers/createTestAgent";
 import { wrapBuiltinExports } from "./wrapBuiltinExports";
 import { Agent } from "../../Agent";
+import { getInstance } from "../../AgentSingleton";
 import { Hooks } from "../Hooks";
 
 t.test("it works", async (t) => {
@@ -576,6 +579,43 @@ t.test("addFileInstrumentation checks path", async (t) => {
   }
 });
 
+t.test("instrumentPackageLoaded works", async (t) => {
+  __instrumentPackageLoaded("foo", "1.0.0", "0.0.0");
+
+  // Wrong agent version
+  t.throws(
+    () => __instrumentPackageLoaded("bar", "2.0.0", "99.0.0"),
+    /A different version of the Aikido agent was used during bundling/
+  );
+
+  // @ts-expect-error Accessing private TS property
+  const agentPackages = getInstance()?.packages;
+  t.match(agentPackages?.asArray(), [
+    {
+      name: "foo",
+      version: "1.0.0",
+    },
+    {
+      name: "bar",
+      version: "2.0.0",
+    },
+  ]);
+});
+
+t.test("instrumentPackageLoaded works", async (t) => {
+  __instrumentPackageWrapped("foo", "1.0.0");
+  __instrumentPackageWrapped("bar", "2.0.0");
+  __instrumentPackageWrapped("@foo/bar", "1.2.3");
+
+  // @ts-expect-error Calling private TS method
+  const agentInfo = getInstance()?.getAgentInfo();
+
+  t.same(agentInfo?.packages, {
+    foo: "1.0.0",
+    bar: "2.0.0",
+    "@foo/bar": "1.2.3",
+  });
+});
 t.test(
   "use className to limit instrumentation to specific method of a class",
   async (t) => {

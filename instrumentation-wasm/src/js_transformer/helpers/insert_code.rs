@@ -313,3 +313,37 @@ pub fn insert_access_local_var<'a>(
 
     body.push(stmt_expression);
 }
+
+// Add a statement to the end of the body: callee('arg1', 'arg2', ...);
+pub fn insert_string_call<'a>(
+    allocator: &'a Allocator,
+    builder: &'a AstBuilder,
+    callee: &'a str,
+    string_args: &[&str],
+    body: &mut OxcVec<'a, Statement<'a>>,
+) {
+    let mut args: OxcVec<'a, Argument<'a>> =
+        OxcVec::with_capacity_in(string_args.len(), &allocator);
+
+    for arg in string_args {
+        args.push(Argument::StringLiteral(StringLiteral::boxed(
+            SPAN,
+            allocator.alloc_str(arg),
+            None,
+            builder,
+        )));
+    }
+
+    let call_expr = Expression::new_call_expression(
+        SPAN,
+        Expression::Identifier(IdentifierReference::boxed(SPAN, callee, builder)),
+        None,
+        args,
+        false,
+        builder,
+    );
+
+    body.push(Statement::new_expression_statement(
+        SPAN, call_expr, builder,
+    ));
+}

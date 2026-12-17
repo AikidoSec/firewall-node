@@ -1,0 +1,16 @@
+{
+  "name": "rolldown-bundle",
+  "scripts": {
+    "build": "rolldown -c"
+  },
+  "dependencies": {
+    "@aikidosec/firewall": "file:../../build",
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.8.12",
+    "sqlite3": "^6.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "rolldown": "^1.4.0"
+  }
+}
