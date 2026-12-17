@@ -5,6 +5,7 @@ import {
   type RequestOptions,
 } from "http";
 import { Agent } from "../agent/Agent";
+import { getInstance } from "../agent/AgentSingleton";
 import { getContext } from "../agent/Context";
 import { Hooks } from "../agent/hooks/Hooks";
 import { InterceptorResult } from "../agent/hooks/InterceptorResult";
@@ -247,6 +248,21 @@ export class HTTPRequest implements Wrapper {
     this.requestUrls.delete(request);
     if (!url) {
       return;
+    }
+
+    try {
+      if (
+        isAIProviderTrafficCaptureEnabled() &&
+        request.method === "POST" &&
+        response.statusCode &&
+        response.statusCode >= 200 &&
+        response.statusCode < 300 &&
+        request.hasHeader("mcp-protocol-version")
+      ) {
+        getInstance()?.onMcpServer(url);
+      }
+    } catch {
+      // Keep AI and redirect capture running if MCP capture fails.
     }
 
     this.captureAIResponse(url, request, response);

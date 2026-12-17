@@ -88,6 +88,8 @@ type OperationStats = {
   total: number;
 };
 
+export type McpServer = { url: string };
+
 type Heartbeat = {
   type: "heartbeat";
   stats: {
@@ -130,6 +132,7 @@ type Heartbeat = {
     requiredAt: number;
   }[];
   hostnames: { hostname: string; port: number | undefined; hits: number }[];
+  mcpServers: McpServer[];
   routes: {
     path: string;
     method: string;

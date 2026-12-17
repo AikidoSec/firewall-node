@@ -56,9 +56,15 @@ export class Undici implements Wrapper {
       if (
         request.method !== "POST" ||
         response.statusCode < 200 ||
-        response.statusCode >= 300 ||
-        !isAIRequestPath(request.path.split(/[?#]/, 1)[0])
+        response.statusCode >= 300
       ) {
+        return;
+      }
+
+      if (request.origin) {
+        this.captureMcpServer(request.origin, request.headers);
+      }
+      if (!isAIRequestPath(request.path.split(/[?#]/, 1)[0])) {
         return;
       }
 
@@ -85,6 +91,19 @@ export class Undici implements Wrapper {
       return;
     }
   };
+
+  private captureMcpServer(origin: string | URL, headers: unknown) {
+    try {
+      if (
+        Array.isArray(headers) &&
+        "mcp-protocol-version" in parseHeaders(headers)
+      ) {
+        getInstance()?.onMcpServer(new URL(origin));
+      }
+    } catch {
+      return;
+    }
+  }
 
   private readonly onAIResponseChunk = (message: unknown) => {
     try {
