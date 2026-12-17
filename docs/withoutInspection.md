@@ -1,19 +1,16 @@
 # `Zen.withoutInspection()`
 
-```js
-const Zen = require("@aikidosec/firewall");
-const path = require("node:path");
+Most apps won't need `Zen.withoutInspection()`. Use it only for a confirmed false positive, when Zen flags an operation you've verified is safe. Keep the callback small: Zen skips attack checks for the callback and async work started there. The rest of the request stays protected.
 
-const paths = Zen.withoutInspection(() =>
-  trustedAssetManifest.map((asset) => path.resolve(assetsDir, asset))
-);
+```js
+const result = Zen.withoutInspection(() => {
+  return runVerifiedSafeOperation();
+});
 ```
 
-Use `Zen.withoutInspection()` for a confirmed false positive in a small block of code you've verified is safe. Zen skips attack checks in the callback and in async work that inherits its context. Other code in the same request stays protected.
+Inside the callback, Zen does not detect or block attacks, enforce outbound hostname rules, or run [IDOR checks](./idor-protection.md). These are the same checks that stop when you turn off protection for a route in the dashboard.
 
-This skips the same checks as turning off protection for a route in the dashboard, including outbound hostname rules and IDOR checks. Zen still counts the request, applies rate limits, and tracks custom events. Unlike [`Zen.bypassRequest()`](./bypassRequest.md), it does not bypass the request.
-
-The wrapper returns the callback's result. If you use a lazy query builder like Drizzle, await the query inside the callback. Returning the builder directly leaves the query unexecuted until you await it outside the scope.
+The wrapper returns whatever the callback returns. If you use a query builder like Drizzle, await the query inside the callback. If you return the builder and await it later, the query runs outside the callback's scope and Zen checks it as usual.
 
 ```js
 const rows = await Zen.withoutInspection(async () => {
