@@ -4,6 +4,7 @@ import type { Agent } from "../../agent/Agent";
 import type { Context } from "../../agent/Context";
 import type { Sidequest } from "../../agent/sidequest/Sidequest";
 import type { Decoy } from "../../agent/sidequest/SidequestAPI";
+import { getRawURLPath } from "../../helpers/getRawURLPath";
 import { Deadline } from "../../agent/sidequest/Deadline";
 import { extractFormFields, type FormBodyType } from "./extractFormFields";
 import { replaceRequestBody } from "./replaceRequestBody";
@@ -15,12 +16,12 @@ const FRAMING_HEADERS = new Set([
 ]);
 
 function getRawPath(url: string | undefined): string | undefined {
-  if (!url || !url.startsWith("/")) {
+  if (!url) {
     return undefined;
   }
 
-  const end = url.search(/[?#]/);
-  return end === -1 ? url : url.slice(0, end);
+  const path = getRawURLPath(url);
+  return path.startsWith("/") ? path : undefined;
 }
 
 let inflightRequests = 0;
