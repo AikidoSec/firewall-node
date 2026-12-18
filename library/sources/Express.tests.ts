@@ -38,6 +38,16 @@ export async function createExpressTests(expressPackageName: string) {
         },
         {
           method: "GET",
+          route: "/wildcard-rate-limited/*",
+          forceProtectionOff: false,
+          rateLimiting: {
+            windowSizeInMS: 2000,
+            maxRequests: 3,
+            enabled: true,
+          },
+        },
+        {
+          method: "GET",
           route: "/user-rate-limited",
           forceProtectionOff: false,
           rateLimiting: {
@@ -314,6 +324,15 @@ export async function createExpressTests(expressPackageName: string) {
 
     app.get("/rate-limited", (req, res) => {
       res.send({ hello: "world" });
+    });
+
+    app.use("/wildcard-rate-limited", (req, res) => {
+      const context = getContext();
+      res.send({
+        url: context?.url,
+        route: context?.route,
+        query: context?.query,
+      });
     });
 
     app.get("/user-rate-limited", (req, res) => {
@@ -761,6 +780,43 @@ export async function createExpressTests(expressPackageName: string) {
   async function sleep(ms: number) {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
+
+  t.test("it handles absolute-form request targets", async (t) => {
+    const { request: httpRequest } = require("http") as typeof import("http");
+    const server = getApp(false).listen(0);
+    t.teardown(() => server.close());
+    const port = (server.address() as { port: number }).port;
+
+    function get(path: string) {
+      return new Promise<{ statusCode?: number; body: string }>(
+        (resolve, reject) => {
+          httpRequest({ hostname: "localhost", port, path }, (res) => {
+            let body = "";
+            res.on("data", (chunk) => (body += chunk));
+            res.on("end", () => resolve({ statusCode: res.statusCode, body }));
+          })
+            .on("error", reject)
+            .end();
+        }
+      );
+    }
+
+    const first = await get("http://other.test/wildcard-rate-limited/a?b=1");
+    t.same(first.statusCode, 200);
+    t.same(JSON.parse(first.body), {
+      url: `http://localhost:${port}/wildcard-rate-limited/a?b=1`,
+      route: "/wildcard-rate-limited/a",
+      query: { b: "1" },
+    });
+
+    // The wildcard endpoint must be matched, the same as for origin-form targets
+    const statusCodes: (number | undefined)[] = [];
+    for (let i = 0; i < 4; i++) {
+      const res = await get("http://other.test/wildcard-rate-limited/b");
+      statusCodes.push(res.statusCode);
+    }
+    t.same(statusCodes.slice(-1), [429]);
+  });
 
   t.test("it rate limits by IP", async () => {
     for (const _ of Array.from({ length: 3 })) {
