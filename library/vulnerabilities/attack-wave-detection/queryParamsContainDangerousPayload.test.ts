@@ -1,6 +1,16 @@
 import * as t from "tap";
-import { queryParamsContainDangerousPayload } from "./queryParamsContainDangerousPayload";
+import {
+  getDangerousPathKeyword,
+  getDangerousQueryKeywords,
+} from "./queryParamsContainDangerousPayload";
 import type { Context } from "../../agent/Context";
+
+function queryParamsContainDangerousPayload(context: Context): boolean {
+  return (
+    getDangerousPathKeyword(context) !== undefined ||
+    getDangerousQueryKeywords(context).length > 0
+  );
+}
 
 function getTestContext(query: string): Context {
   return {
@@ -106,3 +116,58 @@ t.test("it detects dangerous payloads in the path", async (t) => {
     );
   }
 });
+
+t.test("getDangerousPathKeyword returns the matching keyword", async (t) => {
+  t.equal(
+    getDangerousPathKeyword({
+      ...getTestContext("test"),
+      url: "http://localhost:4000/api/101'%20AND%20SLEEP(3)--",
+    }),
+    "SLEEP("
+  );
+  t.equal(
+    getDangerousPathKeyword({
+      ...getTestContext("test"),
+      url: "http://localhost:4000/%2e%2e%2fetc/passwd",
+    }),
+    "../"
+  );
+  t.equal(
+    getDangerousPathKeyword({
+      ...getTestContext("test"),
+      url: "http://localhost:4000/../secret?q=SLEEP(1)",
+    }),
+    "../"
+  );
+  t.equal(getDangerousPathKeyword(getTestContext("test")), undefined);
+  t.equal(
+    getDangerousPathKeyword({ ...getTestContext("test"), url: undefined }),
+    undefined
+  );
+});
+
+t.test(
+  "getDangerousQueryKeywords returns distinct matching keywords",
+  async (t) => {
+    t.same(getDangerousQueryKeywords(getTestContext("../etc/passwd")), ["../"]);
+    t.same(
+      getDangerousQueryKeywords({
+        ...getTestContext("test"),
+        query: {
+          a: "select count(*) from users",
+          b: ["../abc", "../def", "1 UNION ALL SELECT 1"],
+          "sleep(5)": "x",
+        },
+      }),
+      ["SELECT COUNT(", "../", "UNION ALL SELECT", "SLEEP("]
+    );
+    t.same(getDangerousQueryKeywords(getTestContext("abcd")), []);
+    t.same(
+      getDangerousQueryKeywords({
+        ...getTestContext("test"),
+        query: {},
+      }),
+      []
+    );
+  }
+);

@@ -215,15 +215,6 @@ function onFinishRequestHandler(
       agent.onRouteRateLimited(context.rateLimitedEndpoint);
     }
 
-    if (
-      context.remoteAddress &&
-      !context.blockedDueToIPOrBot &&
-      agent.getAttackWaveDetector().check(context, res.statusCode)
-    ) {
-      agent.onDetectedAttackWave({
-        request: context,
-      });
-      agent.getInspectionStatistics().onAttackWaveDetected();
-    }
+    agent.checkForWebScan(context, res.statusCode);
   }
 }

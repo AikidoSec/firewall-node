@@ -7,6 +7,7 @@ import { fetch } from "../helpers/fetch";
 import { shouldBlockRequest } from "../middleware/shouldBlockRequest";
 import { HTTPServer } from "./HTTPServer";
 import { createTestAgent } from "../helpers/createTestAgent";
+import { SignalsAPIForTesting } from "../agent/signals/SignalsAPIForTesting";
 import { mkdtemp, writeFile, unlink } from "fs/promises";
 import { exec } from "child_process";
 import { promisify } from "util";
@@ -97,10 +98,12 @@ const mockedFetchListAPI = new FetchListsAPIForTesting({
   userAgentDetails: [],
 });
 
+const signalsAPI = new SignalsAPIForTesting();
 const agent = createTestAgent({
   token: new Token("123"),
   api,
   fetchListsAPI: mockedFetchListAPI,
+  signalsAPI,
 });
 agent.start([new HTTPServer(), new FileSystem(), new Path()]);
 
@@ -1147,97 +1150,29 @@ t.test("rate limiting works with url encoded paths", async (t) => {
   });
 });
 
-t.test("it reports attack waves", async (t) => {
+t.test("it reports web scan signals", async (t) => {
   const server = http.createServer((req, res) => {
     res.statusCode = 404;
     res.end("OK");
   });
 
   api.clear();
+  signalsAPI.clear();
 
   await new Promise<void>((resolve) => {
     server.listen(3229, async () => {
-      for (let i = 0; i < 3; i++) {
+      for (const path of [
+        "/.env",
+        "/.git/config",
+        "/api/reports/101'%20AND%20SLEEP(3)--",
+        "/not-a-scan",
+      ]) {
         t.equal(
           (
             await fetch({
-              url: new URL("http://localhost:3229/.env"),
+              url: new URL(`http://localhost:3229${path}`),
               method: "GET",
-              headers: {},
-              timeoutInMS: 500,
-            })
-          ).statusCode,
-          404
-        );
-
-        t.equal(
-          (
-            await fetch({
-              url: new URL("http://localhost:3229/wp-config.php"),
-              method: "GET",
-              headers: {},
-              timeoutInMS: 500,
-            })
-          ).statusCode,
-          404
-        );
-
-        t.equal(
-          (
-            await fetch({
-              url: new URL("http://localhost:3229/../test"),
-              method: "GET",
-              headers: {},
-              timeoutInMS: 500,
-            })
-          ).statusCode,
-          404
-        );
-
-        t.equal(
-          (
-            await fetch({
-              url: new URL("http://localhost:3229/etc/passwd"),
-              method: "GET",
-              headers: {},
-              timeoutInMS: 500,
-            })
-          ).statusCode,
-          404
-        );
-        t.equal(
-          (
-            await fetch({
-              url: new URL("http://localhost:3229/.git/config"),
-              method: "GET",
-              headers: {},
-              timeoutInMS: 500,
-            })
-          ).statusCode,
-          404
-        );
-
-        t.equal(
-          (
-            await fetch({
-              url: new URL(
-                "http://localhost:3229/%systemroot%/system32/cmd.exe"
-              ),
-              method: "GET",
-              headers: {},
-              timeoutInMS: 500,
-            })
-          ).statusCode,
-          404
-        );
-        t.equal(
-          (
-            await fetch({
-              url: new URL(
-                "http://localhost:3229/api/reports/101'%20AND%20SLEEP(3)--"
-              ),
-              method: "GET",
-              headers: {},
+              headers: { "user-agent": "web-scan-test" },
               timeoutInMS: 500,
             })
           ).statusCode,
@@ -1245,85 +1180,46 @@ t.test("it reports attack waves", async (t) => {
         );
       }
 
-      t.match(api.getEvents(), [
+      await sleep(1200);
+
+      const signals = signalsAPI
+        .getBatches()
+        .flatMap((b) => b.signals)
+        .filter((signal) => signal.request.userAgent === "web-scan-test");
+      t.match(signals, [
         {
-          type: "detected_attack_wave",
-          attack: {
-            metadata: {},
-            user: undefined,
-          },
+          type: "web_scan",
           request: {
             ipAddress:
               getMajorNodeVersion() === 16 ? "::ffff:127.0.0.1" : "::1",
+            method: "GET",
             source: "http.createServer",
           },
-          agent: {
-            library: "firewall-node",
-          },
-        },
-      ]);
-
-      await agent.flushStats(1000);
-
-      t.match(api.getEvents(), [
-        {
-          type: "detected_attack_wave",
-          attack: {
-            metadata: {
-              samples: JSON.stringify([
-                {
-                  method: "GET",
-                  url: "/../package.json",
-                },
-                {
-                  method: "GET",
-                  url: "/.env",
-                },
-                {
-                  method: "GET",
-                  url: "/wp-config.php",
-                },
-                {
-                  method: "GET",
-                  url: "/etc/passwd",
-                },
-                {
-                  method: "GET",
-                  url: "/.git/config",
-                },
-                {
-                  method: "GET",
-                  url: "/%systemroot%/system32/cmd.exe",
-                },
-                {
-                  method: "GET",
-                  url: "/api/reports/101'%20AND%20SLEEP(3)--",
-                },
-              ]),
-            },
-            user: undefined,
-          },
-          request: {
-            ipAddress:
-              getMajorNodeVersion() === 16 ? "::ffff:127.0.0.1" : "::1",
-            source: "http.createServer",
-          },
-          agent: {
-            library: "firewall-node",
+          metadata: {
+            statusCode: "404",
+            evidence: [{ location: "path", pattern: ".env" }],
           },
         },
         {
-          type: "heartbeat",
-          stats: {
-            requests: {
-              attackWaves: {
-                total: 1,
-                blocked: 0,
-              },
-            },
+          type: "web_scan",
+          metadata: {
+            evidence: [{ location: "path", pattern: ".git" }],
+          },
+        },
+        {
+          type: "web_scan",
+          metadata: {
+            evidence: [{ location: "path", pattern: "SLEEP(" }],
           },
         },
       ]);
+      t.same(signals.length, 3);
+      t.same(
+        api
+          .getEvents()
+          .filter((e) => (e.type as string) === "detected_attack_wave"),
+        []
+      );
 
       server.close();
       resolve();

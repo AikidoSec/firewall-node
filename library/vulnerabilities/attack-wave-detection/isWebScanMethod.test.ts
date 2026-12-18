@@ -1,5 +1,9 @@
 import * as t from "tap";
-import { isWebScanMethod } from "./isWebScanMethod";
+import { getWebScanMethodPattern } from "./isWebScanMethod";
+
+function isWebScanMethod(method: string): boolean {
+  return getWebScanMethodPattern(method) !== undefined;
+}
 
 t.test("isWebScanMethod", async (t) => {
   t.ok(isWebScanMethod("BADMETHOD"));
@@ -20,4 +24,11 @@ t.test("is not a web scan method", async (t) => {
   t.notOk(isWebScanMethod("TRACE"));
   t.notOk(isWebScanMethod("CONNECT"));
   t.notOk(isWebScanMethod("PURGE"));
+});
+
+t.test("getWebScanMethodPattern returns the matching rule", async (t) => {
+  t.equal(getWebScanMethodPattern("BADMETHOD"), "BADMETHOD");
+  t.equal(getWebScanMethodPattern("badhttpmethod"), "BADHTTPMETHOD");
+  t.equal(getWebScanMethodPattern("BdMthd"), "BDMTHD");
+  t.equal(getWebScanMethodPattern("GET"), undefined);
 });

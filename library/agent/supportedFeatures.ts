@@ -6,4 +6,5 @@ export const supportedFeatures: string[] = [
   "packages",
   "ai_monitoring",
   "error_signals",
+  "web_scan_signals",
 ];

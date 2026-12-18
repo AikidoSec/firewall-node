@@ -9,6 +9,7 @@ import { isLocalhostIP } from "../helpers/isLocalhostIP";
 import { resolve } from "path";
 import { FileSystem } from "../sinks/FileSystem";
 import { createTestAgent } from "../helpers/createTestAgent";
+import { SignalsAPIForTesting } from "../agent/signals/SignalsAPIForTesting";
 import { FetchListsAPIForTesting } from "../agent/api/FetchListsAPIForTesting";
 import { channel } from "node:diagnostics_channel";
 
@@ -73,10 +74,12 @@ const mockedFetchListAPI = new FetchListsAPIForTesting({
   userAgentDetails: [],
 });
 
+const signalsAPI = new SignalsAPIForTesting();
 const agent = createTestAgent({
   token: new Token("123"),
   api,
   fetchListsAPI: mockedFetchListAPI,
+  signalsAPI,
 });
 agent.start([new HTTPServer(), new FileSystem()]);
 
@@ -734,7 +737,7 @@ t.test("it works then using the on stream end event", async () => {
   });
 });
 
-t.test("it reports attack waves", async (t) => {
+t.test("it reports web scan signals", async (t) => {
   const server = http2.createServer();
   server.on("stream", (stream, headers) => {
     stream.respond({ ":status": 404 });
@@ -742,62 +745,33 @@ t.test("it reports attack waves", async (t) => {
   });
 
   api.clear();
+  signalsAPI.clear();
 
   await new Promise<void>((resolve) => {
     server.listen(3434, async () => {
-      for (let i = 0; i < 16; i++) {
+      for (const path of ["/.env", "/hello"]) {
         const result = await http2Request(
-          new URL("http://localhost:3434/.env"),
+          new URL(`http://localhost:3434${path}`),
           "GET",
           {}
         );
         t.same(result.headers[":status"], 404);
       }
 
-      t.match(api.getEvents(), [
+      await setTimeout(1200);
+
+      const signals = signalsAPI.getBatches().flatMap((b) => b.signals);
+      t.match(signals, [
         {
-          type: "detected_attack_wave",
-          attack: {
-            metadata: {},
-            user: undefined,
-          },
-          request: {
-            source: "http2.createServer",
-          },
-          agent: {
-            library: "firewall-node",
+          type: "web_scan",
+          request: { source: "http2.createServer", method: "GET" },
+          metadata: {
+            statusCode: "404",
+            evidence: [{ location: "path", pattern: ".env" }],
           },
         },
       ]);
-
-      await agent.flushStats(1000);
-
-      t.match(api.getEvents(), [
-        {
-          type: "detected_attack_wave",
-          attack: {
-            metadata: {},
-            user: undefined,
-          },
-          request: {
-            source: "http2.createServer",
-          },
-          agent: {
-            library: "firewall-node",
-          },
-        },
-        {
-          type: "heartbeat",
-          stats: {
-            requests: {
-              attackWaves: {
-                total: 1,
-                blocked: 0,
-              },
-            },
-          },
-        },
-      ]);
+      t.same(signals.length, 1);
 
       server.close();
       resolve();
@@ -805,44 +779,45 @@ t.test("it reports attack waves", async (t) => {
   });
 });
 
-t.test("it does not count blocked bot requests as attack waves", async (t) => {
-  const server = http2.createServer();
-  server.on("stream", (stream) => {
-    stream.respond({ ":status": 200 });
-    stream.end("OK");
-  });
+t.test(
+  "it does not report web scan signals for blocked bot requests",
+  async (t) => {
+    const server = http2.createServer();
+    server.on("stream", (stream) => {
+      stream.respond({ ":status": 200 });
+      stream.end("OK");
+    });
 
-  api.clear();
+    api.clear();
+    signalsAPI.clear();
 
-  await new Promise<void>((resolve) => {
-    server.listen(3442, async () => {
-      for (let i = 0; i < 16; i++) {
-        const result = await http2Request(
-          new URL("http://localhost:3442/.env"),
-          "GET",
-          { "User-Agent": "hackerbot 1.0", "x-forwarded-for": "5.6.7.8" }
+    await new Promise<void>((resolve) => {
+      server.listen(3442, async () => {
+        for (let i = 0; i < 16; i++) {
+          const result = await http2Request(
+            new URL("http://localhost:3442/.env"),
+            "GET",
+            { "User-Agent": "hackerbot 1.0", "x-forwarded-for": "5.6.7.8" }
+          );
+          t.same(result.headers[":status"], 403);
+        }
+
+        await setTimeout(1200);
+
+        t.same(
+          signalsAPI
+            .getBatches()
+            .flatMap((batch) => batch.signals)
+            .filter((signal) => signal.request.userAgent === "hackerbot 1.0"),
+          []
         );
-        t.same(result.headers[":status"], 403);
-      }
 
-      // Give the close handlers time to run
-      await setTimeout(100);
-      await agent.flushStats(1000);
-
-      t.same(
-        api.getEvents().filter((e) => e.type === "detected_attack_wave"),
-        []
-      );
-      t.same(agent.getInspectionStatistics().getStats().requests.attackWaves, {
-        total: 0,
-        blocked: 0,
+        server.close();
+        resolve();
       });
-
-      server.close();
-      resolve();
     });
-  });
-});
+  }
+);
 
 t.test("it parses Multipart body", async () => {
   // Enables body parsing
