@@ -1,7 +1,11 @@
 import * as t from "tap";
-import { isWebScanPath } from "./isWebScanPath";
+import { getWebScanPathPattern } from "./isWebScanPath";
 import { fileNames } from "./paths/fileNames";
 import { directoryNames } from "./paths/directoryNames";
+
+function isWebScanPath(path: string, statusCode: number): boolean {
+  return getWebScanPathPattern(path, statusCode) !== undefined;
+}
 
 t.test("isWebScanPath", async (t) => {
   t.ok(isWebScanPath("/.env", 404));
@@ -75,4 +79,17 @@ t.test("No duplicate in directoryNames", async (t) => {
     directoryNames.length,
     "Directory names should be unique"
   );
+});
+
+t.test("getWebScanPathPattern returns the matching rule", async (t) => {
+  t.equal(getWebScanPathPattern("/wp-config.php", 200), "wp-config.php");
+  t.equal(getWebScanPathPattern("/some/.GITIGNORE", 200), ".gitignore");
+  t.equal(getWebScanPathPattern("/test/file.bak", 200), ".bak");
+  t.equal(getWebScanPathPattern("/dump.SQL", 200), ".sql");
+  t.equal(getWebScanPathPattern("/admin.php", 404), ".php");
+  t.equal(getWebScanPathPattern("/admin.php", 200), undefined);
+  t.equal(getWebScanPathPattern("/some/path/.git/test", 404), ".git");
+  t.equal(getWebScanPathPattern("/.AWS/config", 404), ".aws");
+  t.equal(getWebScanPathPattern("/static/file.css", 404), undefined);
+  t.equal(getWebScanPathPattern("/", 404), undefined);
 });

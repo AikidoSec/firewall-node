@@ -194,10 +194,6 @@ export class InspectionStatistics {
     this.requests.rateLimited += 1;
   }
 
-  onAttackWaveDetected() {
-    this.requests.attackWaves.total += 1;
-  }
-
   onInspectedCall({
     operation,
     kind,

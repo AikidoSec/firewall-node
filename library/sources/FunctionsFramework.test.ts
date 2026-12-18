@@ -2,7 +2,7 @@ import * as t from "tap";
 import * as express from "express";
 import * as request from "supertest";
 import { setTimeout } from "timers/promises";
-import type { DetectedAttackWave, Event } from "../agent/api/Event";
+import type { Event } from "../agent/api/Event";
 import { ReportingAPIForTesting } from "../agent/api/ReportingAPIForTesting";
 import { getContext } from "../agent/Context";
 import {
@@ -13,6 +13,7 @@ import {
 } from "./FunctionsFramework";
 import * as asyncHandler from "express-async-handler";
 import { createTestAgent } from "../helpers/createTestAgent";
+import { SignalsAPIForTesting } from "../agent/signals/SignalsAPIForTesting";
 import { Token } from "../agent/api/Token";
 import { getInstance } from "../agent/AgentSingleton";
 import { isWrapped, wrap } from "../helpers/wrap";
@@ -344,10 +345,6 @@ t.test("it waits for attack events to be sent before returning", async (t) => {
       payload: "../etc/passwd",
     });
 
-    agent.onDetectedAttackWave({
-      request: getContext()!,
-    });
-
     res.sendStatus(200);
   });
 
@@ -370,11 +367,9 @@ t.test("it waits for attack events to be sent before returning", async (t) => {
   await wrappedHandler(mockReq, mockRes);
 
   const events = api.getEvents();
-  const attackEvents = events.filter(
-    (e) => e.type === "detected_attack" || e.type === "detected_attack_wave"
-  );
+  const attackEvents = events.filter((e) => e.type === "detected_attack");
 
-  t.equal(attackEvents.length, 2, "both attack events should have been sent");
+  t.equal(attackEvents.length, 1, "the attack event should have been sent");
 });
 
 t.test(
@@ -498,12 +493,14 @@ t.test("getTimeoutInMS", async (t) => {
   );
 });
 
-t.test("it detects attack waves", async (t) => {
+t.test("it reports web scan signals", async (t) => {
   const api = new ReportingAPIForTesting();
+  const signalsAPI = new SignalsAPIForTesting();
   const agent = createTestAgent({
     api,
     serverless: "gcp",
     token: new Token("123"),
+    signalsAPI,
   });
   agent.start([]);
   api.clear();
@@ -558,20 +555,19 @@ t.test("it detects attack waves", async (t) => {
     t.equal(response.status, 404);
   }
 
-  const attackWaveEvents = api
-    .getEvents()
-    .filter((e) => e.type === "detected_attack_wave") as Event[];
+  await agent.shutdown(1000);
 
-  t.equal(attackWaveEvents.length, 1, "should have detected one attack wave");
-  t.match(attackWaveEvents[0], {
-    type: "detected_attack_wave",
-    request: {
-      userAgent: undefined,
-      source: "cloud-function/http",
-    },
+  const signals = signalsAPI.getBatches().flatMap((batch) => batch.signals);
+  t.same(signals.length, paths.length);
+  t.match(signals[0], {
+    type: "web_scan",
+    request: { source: "cloud-function/http" },
+    metadata: { statusCode: "404" },
   });
-  t.match(
-    (attackWaveEvents[0] as DetectedAttackWave).attack.metadata.samples,
-    "/wp-config.php"
+  t.ok(
+    signals.some(
+      (signal) =>
+        (signal.metadata as { path?: string }).path === "/wp-config.php"
+    )
   );
 });

@@ -748,11 +748,17 @@ t.test(
     const signals = signalsAPI
       .getBatches()
       .flatMap((batch) => batch.signals)
-      .filter((signal) => signal.metadata.message?.startsWith("error-signals"));
+      .filter((signal) =>
+        (signal.metadata as { message?: string }).message?.startsWith(
+          "error-signals"
+        )
+      );
 
     // One set of signals per import type
     t.same(
-      signals.map((signal) => signal.metadata.message),
+      signals.map(
+        (signal) => (signal.metadata as { message?: string }).message
+      ),
       importTypes.flatMap(() => [
         "error-signals: thrown",
         "error-signals: async rejects",

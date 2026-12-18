@@ -150,27 +150,7 @@ type Heartbeat = {
   middlewareInstalled?: boolean;
 };
 
-export type DetectedAttackWave = {
-  type: "detected_attack_wave";
-  request: {
-    ipAddress: string;
-    userAgent: string | undefined;
-    source: string;
-  };
-  attack: {
-    metadata: Record<string, string>;
-    user: User | undefined;
-  };
-  agent: AgentInfo;
-  time: number;
-};
-
-export type Event =
-  | Started
-  | DetectedAttack
-  | Heartbeat
-  | DetectedAttackWave
-  | CustomEvent;
+export type Event = Started | DetectedAttack | Heartbeat | CustomEvent;
 
 export type CustomEvent = {
   type: "custom";

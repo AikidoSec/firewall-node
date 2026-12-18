@@ -98,16 +98,7 @@ function discoverRouteFromStream(
         agent.onRouteRateLimited(context.rateLimitedEndpoint);
       }
 
-      if (
-        context.remoteAddress &&
-        !context.blockedDueToIPOrBot &&
-        agent.getAttackWaveDetector().check(context, statusCode)
-      ) {
-        agent.onDetectedAttackWave({
-          request: context,
-        });
-        agent.getInspectionStatistics().onAttackWaveDetected();
-      }
+      agent.checkForWebScan(context, statusCode);
     }
   }
 }

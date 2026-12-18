@@ -6,6 +6,7 @@ const methods = new Set<string>([
   "BDMTHD",
 ]);
 
-export function isWebScanMethod(method: string): boolean {
-  return methods.has(method.toUpperCase());
+export function getWebScanMethodPattern(method: string): string | undefined {
+  const upper = method.toUpperCase();
+  return methods.has(upper) ? upper : undefined;
 }

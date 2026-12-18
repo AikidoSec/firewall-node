@@ -904,7 +904,9 @@ export function createHonoTests(pkgName: string) {
           .flatMap((batch) => batch.signals);
 
         t.same(
-          signals.map((signal) => signal.metadata.message),
+          signals.map(
+            (signal) => (signal.metadata as { message?: string }).message
+          ),
           [
             "error-signals: thrown",
             "error-signals: async rejects",

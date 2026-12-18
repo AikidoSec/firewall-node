@@ -1455,51 +1455,6 @@ t.test("it includes agent's own package in heartbeat", async () => {
   clock.uninstall();
 });
 
-t.test("attack wave detected event", async (t) => {
-  const logger = new LoggerNoop();
-  const api = new ReportingAPIForTesting();
-  const agent = createTestAgent({
-    api,
-    logger,
-    token: new Token("123"),
-    suppressConsoleLog: false,
-    block: true,
-  });
-
-  agent.onDetectedAttackWave({
-    request: {
-      method: "POST",
-      cookies: {},
-      query: {},
-      headers: {
-        "user-agent": "agent",
-      },
-      body: {},
-      url: "http://localhost:4000",
-      remoteAddress: "::1",
-      source: "express",
-      route: "/posts/:id",
-      routeParams: {},
-    },
-  });
-
-  t.match(api.getEvents(), [
-    {
-      type: "detected_attack_wave",
-      attack: {
-        metadata: {
-          samples: "[]",
-        },
-      },
-      request: {
-        ipAddress: "::1",
-        userAgent: "agent",
-        source: "express",
-      },
-    },
-  ]);
-});
-
 t.test("it blocks new outgoing requests if config says so", async () => {
   const clock = FakeTimers.install();
 
@@ -1789,7 +1744,57 @@ t.test("it queues error signals and flushes on shutdown", async (t) => {
   t.same(batches[0].agent.library, "firewall-node");
   t.same(batches[0].signals.length, 1);
   t.same(batches[0].signals[0].type, "error");
-  t.same(batches[0].signals[0].metadata.message, "test");
+  t.same(
+    (batches[0].signals[0].metadata as { message?: string }).message,
+    "test"
+  );
+});
+
+t.test("it queues web scan signals", async (t) => {
+  const signalsAPI = new SignalsAPIForTesting();
+  const agent = createTestAgent({ token: new Token("123"), signalsAPI });
+
+  agent.checkForWebScan(
+    {
+      ...signalTestContext,
+      url: "http://localhost/.git/config?q=../etc/passwd",
+      query: { q: "../etc/passwd" },
+      route: "/.git/config",
+    },
+    404
+  );
+  agent.checkForWebScan(signalTestContext, 200);
+  await agent.shutdown(1000);
+
+  const signals = signalsAPI.getBatches().flatMap((batch) => batch.signals);
+  t.match(signals, [
+    {
+      type: "web_scan",
+      request: { ipAddress: "1.2.3.4", method: "GET", route: "/.git/config" },
+      metadata: {
+        path: "/.git/config",
+        statusCode: "404",
+        evidence: [
+          { location: "path", pattern: ".git" },
+          { location: "query", pattern: "../" },
+        ],
+      },
+    },
+  ]);
+  t.same(signals.length, 1);
+});
+
+t.test("it skips web scan signals for blocked IPs and bots", async (t) => {
+  const signalsAPI = new SignalsAPIForTesting();
+  const agent = createTestAgent({ token: new Token("123"), signalsAPI });
+
+  agent.checkForWebScan(
+    { ...signalTestContext, route: "/.env", blockedDueToIPOrBot: true },
+    403
+  );
+  await agent.shutdown(1000);
+
+  t.same(signalsAPI.getBatches(), []);
 });
 
 t.test("it ignores errors without a token", async (t) => {
