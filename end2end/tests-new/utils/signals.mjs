@@ -10,12 +10,14 @@ export async function getBatches(token) {
   return await response.json();
 }
 
-export async function waitForSignals(token, count) {
+export async function waitForSignals(token, count, type) {
   const deadline = Date.now() + 10000;
 
   while (Date.now() < deadline) {
     const batches = await getBatches(token);
-    const signals = batches.flatMap((batch) => batch.signals);
+    const signals = batches
+      .flatMap((batch) => batch.signals)
+      .filter((signal) => !type || signal.type === type);
 
     if (signals.length >= count) {
       return batches;

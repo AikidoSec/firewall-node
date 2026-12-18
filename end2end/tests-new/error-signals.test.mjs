@@ -53,8 +53,10 @@ test("it reports errors that result in a 5xx response as signals", async () => {
       equal(response.status, status, path);
     }
 
-    const batches = await waitForSignals(token, 2);
-    const signals = batches.flatMap((batch) => batch.signals);
+    const batches = await waitForSignals(token, 2, "error");
+    const signals = batches
+      .flatMap((batch) => batch.signals)
+      .filter((signal) => signal.type === "error");
 
     deepStrictEqual(
       signals.map((signal) => signal.metadata.message),

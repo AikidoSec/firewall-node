@@ -901,7 +901,8 @@ export function createHonoTests(pkgName: string) {
 
         const signals = signalsAPI
           .getBatches()
-          .flatMap((batch) => batch.signals);
+          .flatMap((batch) => batch.signals)
+          .filter((signal) => signal.type === "error");
 
         t.same(
           signals.map(
