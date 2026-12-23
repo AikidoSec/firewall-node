@@ -9,7 +9,6 @@ import {
   AttackResult,
   InterceptorResult,
   isAttackResult,
-  isBlockOutboundConnectionResult,
   isIdorViolationResult,
 } from "./InterceptorResult";
 import type { PartialWrapPackageInfo } from "./WrapPackageInfo";
@@ -62,14 +61,6 @@ export function onInspectionInterceptorResult(
     }
 
     throw cleanError(new Error(result.message));
-  }
-
-  if (isBlockOutboundConnectionResult(result)) {
-    throw cleanError(
-      new Error(
-        `Zen has blocked an outbound connection: ${result.operation}(...) to ${escapeHTML(result.hostname)}`
-      )
-    );
   }
 
   if (isAttackResult(result) && context) {

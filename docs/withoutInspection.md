@@ -8,7 +8,7 @@ const result = Zen.withoutInspection(() => {
 });
 ```
 
-Inside the callback, Zen does not detect or block attacks, enforce outbound hostname rules, or run [IDOR checks](./idor-protection.md). These are the same checks that stop when you turn off protection for a route in the dashboard.
+Inside the callback, Zen does not detect or block attacks, or run [IDOR checks](./idor-protection.md). These are the same checks that stop when you turn off protection for a route in the dashboard. Outbound hostname rules stay active.
 
 The wrapper returns whatever the callback returns. If you use a query builder like Drizzle, await the query inside the callback. If you return the builder and await it later, the query runs outside the callback's scope and Zen checks it as usual.
 
