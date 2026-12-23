@@ -5,11 +5,15 @@ import {
   type RequestOptions,
 } from "http";
 import { Agent } from "../agent/Agent";
+import { getInstance } from "../agent/AgentSingleton";
 import { getContext } from "../agent/Context";
 import { Hooks } from "../agent/hooks/Hooks";
 import { InterceptorResult } from "../agent/hooks/InterceptorResult";
 import { Wrapper } from "../agent/Wrapper";
+import { cleanError } from "../helpers/cleanError";
+import { escapeHTML } from "../helpers/escapeHTML";
 import { getPortFromURL } from "../helpers/getPortFromURL";
+import { wrap } from "../helpers/wrap";
 import { checkContextForSSRF } from "../vulnerabilities/ssrf/checkContextForSSRF";
 import { inspectDNSLookupCalls } from "../vulnerabilities/ssrf/inspectDNSLookupCalls";
 import { isRedirectToPrivateIP } from "../vulnerabilities/ssrf/isRedirectToPrivateIP";
@@ -62,26 +66,42 @@ export class HTTPRequest implements Wrapper {
     }
   }
 
-  private inspectHostname(
+  private getBlockedHostname(
+    args: unknown[],
     agent: Agent,
+    module: "http" | "https"
+  ): string | undefined {
+    try {
+      if (getRequestOptions(args)?.socketPath) {
+        return undefined;
+      }
+
+      const url = getUrlFromHTTPRequestArgs(args, module);
+      if (!url || url.hostname.length === 0) {
+        return undefined;
+      }
+
+      const hostname = normalizeHostname(url.hostname);
+      const port = getPortFromURL(url);
+
+      if (typeof port === "number" && port > 0) {
+        agent.onConnectHostname(hostname, port);
+      }
+
+      return agent.getConfig().shouldBlockOutgoingRequest(hostname)
+        ? hostname
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private inspectHostname(
     url: URL,
     port: number | undefined,
     module: "http" | "https"
   ): InterceptorResult {
     const hostname = normalizeHostname(url.hostname);
-
-    // Let the agent know that we are connecting to this hostname
-    // This is to build a list of all hostnames that the application is connecting to
-    if (typeof port === "number" && port > 0) {
-      agent.onConnectHostname(hostname, port);
-    }
-
-    if (agent.getConfig().shouldBlockOutgoingRequest(hostname)) {
-      return {
-        hostname: hostname,
-        operation: `${module}.request`,
-      };
-    }
 
     const context = getContext();
 
@@ -116,11 +136,7 @@ export class HTTPRequest implements Wrapper {
     return undefined;
   }
 
-  private inspectHttpRequest(
-    args: unknown[],
-    agent: Agent,
-    module: "http" | "https"
-  ) {
+  private inspectHttpRequest(args: unknown[], module: "http" | "https") {
     if (args.length <= 0) {
       return undefined;
     }
@@ -136,12 +152,7 @@ export class HTTPRequest implements Wrapper {
     }
 
     if (url.hostname.length > 0) {
-      const attack = this.inspectHostname(
-        agent,
-        url,
-        getPortFromURL(url),
-        module
-      );
+      const attack = this.inspectHostname(url, getPortFromURL(url), module);
       if (attack) {
         return attack;
       }
@@ -300,6 +311,11 @@ export class HTTPRequest implements Wrapper {
   wrap(hooks: Hooks) {
     const modules = ["http", "https"] as const;
     const methods = ["request", "get"] as const;
+    const agent = getInstance();
+
+    if (!agent) {
+      return;
+    }
 
     this.subscribeToResponses();
 
@@ -309,8 +325,7 @@ export class HTTPRequest implements Wrapper {
           wrapExport(exports, method, pkgInfo, {
             kind: "outgoing_http_op",
             // Whenever a request is made, we'll check the hostname whether it's a private IP
-            inspectArgs: (args, agent) =>
-              this.inspectHttpRequest(args, agent, module),
+            inspectArgs: (args) => this.inspectHttpRequest(args, module),
             // Whenever a request is made, we'll modify the options to pass a custom lookup function
             // that will inspect resolved IP address (and thus preventing TOCTOU attacks)
             modifyArgs: (args, agent) =>
@@ -318,6 +333,29 @@ export class HTTPRequest implements Wrapper {
             // Remember where the request is going to, used to detect redirects
             modifyReturnValue: (args, returnValue) =>
               this.rememberRequestUrl(args, returnValue, module),
+          });
+
+          // Not part of inspectArgs, outbound rules also apply when attack checks are skipped
+          wrap(exports, method, (original) => {
+            const getBlockedHostname = (args: unknown[]) =>
+              this.getBlockedHostname(args, agent, module);
+
+            return function wrapped() {
+              const hostname = getBlockedHostname(Array.from(arguments));
+              if (hostname) {
+                throw cleanError(
+                  new Error(
+                    `Zen has blocked an outbound connection: ${module}.request(...) to ${escapeHTML(hostname)}`
+                  )
+                );
+              }
+
+              return original.apply(
+                // @ts-expect-error We don't know the type of this
+                this,
+                arguments
+              );
+            };
           });
         }
       });

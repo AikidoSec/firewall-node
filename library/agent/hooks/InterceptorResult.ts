@@ -2,11 +2,6 @@ import { isPlainObject } from "../../helpers/isPlainObject";
 import { Kind } from "../Attack";
 import { Source } from "../Source";
 
-export type BlockOutboundConnectionResult = {
-  operation: string;
-  hostname: string;
-};
-
 export type AttackResult = {
   operation: string;
   kind: Kind;
@@ -24,17 +19,7 @@ export type IdorViolationResult = {
   attack?: AttackResult;
 };
 
-export type InterceptorResult =
-  | AttackResult
-  | BlockOutboundConnectionResult
-  | IdorViolationResult
-  | void;
-
-export function isBlockOutboundConnectionResult(
-  result: InterceptorResult
-): result is BlockOutboundConnectionResult {
-  return isPlainObject(result) && "hostname" in result;
-}
+export type InterceptorResult = AttackResult | IdorViolationResult | void;
 
 export function isAttackResult(
   result: InterceptorResult
