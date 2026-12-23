@@ -4,7 +4,11 @@ import { resolve } from "node:path";
 import { test } from "node:test";
 import { getRandomPort } from "./utils/get-port.mjs";
 import { timeout } from "./utils/timeout.mjs";
-import { testServerUrl, waitForSignals } from "./utils/signals.mjs";
+import {
+  enableSidequest,
+  testServerUrl,
+  waitForSignals,
+} from "./utils/signals.mjs";
 
 const pathToAppDir = resolve(
   import.meta.dirname,
@@ -16,6 +20,7 @@ test("it reports Koa errors that result in a 5xx response as signals", async () 
     method: "POST",
   });
   const { token } = await appResponse.json();
+  await enableSidequest(token);
   const port = await getRandomPort();
   const server = spawn("node", ["./app.js", port], {
     cwd: pathToAppDir,

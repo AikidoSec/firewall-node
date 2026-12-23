@@ -21,6 +21,10 @@ import { setTimeout } from "node:timers/promises";
 import { FetchListsAPIForTesting } from "./api/FetchListsAPIForTesting";
 import { colorText } from "../helpers/colorText";
 import { shutdown } from "./shutdown";
+import {
+  SidequestAPIForTesting,
+  enabledSidequestConfig,
+} from "./sidequest/SidequestAPIForTesting";
 import { SignalsAPIForTesting } from "./signals/SignalsAPIForTesting";
 
 t.beforeEach(() => {
@@ -1779,7 +1783,13 @@ const signalTestContext: Context = {
 
 t.test("it queues error signals and flushes on shutdown", async (t) => {
   const signalsAPI = new SignalsAPIForTesting();
-  const agent = createTestAgent({ token: new Token("123"), signalsAPI });
+  const agent = createTestAgent({
+    token: new Token("123"),
+    signalsAPI,
+    sidequestAPI: new SidequestAPIForTesting(enabledSidequestConfig),
+  });
+  agent.start([]);
+  await setTimeout(0);
 
   agent.onErrorSignal(new Error("test"), signalTestContext);
   await agent.shutdown(1000);
@@ -1790,6 +1800,18 @@ t.test("it queues error signals and flushes on shutdown", async (t) => {
   t.same(batches[0].signals.length, 1);
   t.same(batches[0].signals[0].type, "error");
   t.same(batches[0].signals[0].metadata.message, "test");
+});
+
+t.test("it ignores errors when Sidequest is disabled", async (t) => {
+  const signalsAPI = new SignalsAPIForTesting();
+  const agent = createTestAgent({ token: new Token("123"), signalsAPI });
+  agent.start([]);
+  await setTimeout(0);
+
+  agent.onErrorSignal(new Error("test"), signalTestContext);
+  await agent.shutdown(1000);
+
+  t.same(signalsAPI.getBatches(), []);
 });
 
 t.test("it ignores errors without a token", async (t) => {

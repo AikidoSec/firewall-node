@@ -15,7 +15,10 @@ import { addFastifyHook } from "../middleware/fastify";
 import { FetchListsAPIForTesting } from "../agent/api/FetchListsAPIForTesting";
 import { isEsmUnitTest } from "../helpers/isEsmUnitTest";
 import { SignalsAPIForTesting } from "../agent/signals/SignalsAPIForTesting";
-import { SidequestAPIForTesting } from "../agent/sidequest/SidequestAPIForTesting";
+import {
+  SidequestAPIForTesting,
+  enabledSidequestConfig,
+} from "../agent/sidequest/SidequestAPIForTesting";
 
 const signalsAPI = new SignalsAPIForTesting();
 const errorIdentity = {
@@ -87,7 +90,7 @@ const agent = new Agent(
   undefined,
   false,
   new FetchListsAPIForTesting(),
-  new SidequestAPIForTesting(),
+  new SidequestAPIForTesting(enabledSidequestConfig),
   signalsAPI
 );
 agent.start([new Fastify(), new HTTPServer(), new FileSystem()]);

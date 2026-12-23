@@ -854,7 +854,11 @@ export class Agent {
   }
 
   onErrorSignal(error: unknown, context: Context | undefined) {
-    if (!this.signals || !context) {
+    if (!this.signals || !this.sidequest || !context) {
+      return;
+    }
+
+    if (!this.sidequest.isEnabled()) {
       return;
     }
 

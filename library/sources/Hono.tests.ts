@@ -14,6 +14,10 @@ import { setRateLimitGroup } from "../ratelimiting/group";
 import { FetchListsAPIForTesting } from "../agent/api/FetchListsAPIForTesting";
 import { startTestAgent } from "../helpers/startTestAgent";
 import { FileSystem } from "../sinks/FileSystem";
+import {
+  SidequestAPIForTesting,
+  enabledSidequestConfig,
+} from "../agent/sidequest/SidequestAPIForTesting";
 import { SignalsAPIForTesting } from "../agent/signals/SignalsAPIForTesting";
 
 export function createHonoTests(pkgName: string) {
@@ -27,6 +31,7 @@ export function createHonoTests(pkgName: string) {
 
   const agent = startTestAgent({
     signalsAPI,
+    sidequestAPI: new SidequestAPIForTesting(enabledSidequestConfig),
     token: new Token("123"),
     api: new ReportingAPIForTesting({
       success: true,
