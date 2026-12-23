@@ -4,6 +4,7 @@ import { ReportingAPIForTesting } from "../agent/api/ReportingAPIForTesting";
 import { fetch } from "../helpers/fetch";
 import { HTTPServer } from "./HTTPServer";
 import { createTestAgent } from "../helpers/createTestAgent";
+import { withoutInspection } from "../agent/context/withoutInspection";
 import { FetchListsAPIForTesting } from "../agent/api/FetchListsAPIForTesting";
 
 // Before require("http")
@@ -250,6 +251,28 @@ t.test("it counts requests for routes with forceProtectionOff", async () => {
       });
     });
   });
+});
+
+t.test("it counts requests that end inside withoutInspection", async (t) => {
+  const server = http.createServer((_req, res) => {
+    withoutInspection(() => res.end("OK"));
+  });
+  t.teardown(() => server.close());
+
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const address = server.address();
+  if (!address || typeof address === "string") {
+    throw new Error("Expected a TCP server address");
+  }
+
+  const response = await fetch({
+    url: new URL(`http://localhost:${address.port}/scoped`),
+    method: "GET",
+    timeoutInMS: 500,
+  });
+
+  t.equal(response.statusCode, 200);
+  t.equal(agent.getInspectionStatistics().getStats().requests.total, 1);
 });
 
 t.test(

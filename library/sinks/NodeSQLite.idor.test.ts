@@ -2,6 +2,7 @@ import * as t from "tap";
 import { runWithContext, type Context } from "../agent/Context";
 import { createTestAgent } from "../helpers/createTestAgent";
 import { withoutIdorProtection } from "../agent/context/withoutIdorProtection";
+import { withoutInspection } from "../agent/context/withoutInspection";
 import { isPackageInstalled } from "../helpers/isPackageInstalled";
 import { NodeSQLite } from "./NodeSQLite";
 
@@ -384,6 +385,18 @@ t.test(
                 .get();
             });
           });
+        }
+      );
+
+      await t.test(
+        "allows a query without a tenant filter inside withoutInspection",
+        async () => {
+          const rows = runWithContext(context, () =>
+            withoutInspection(() =>
+              db.prepare("SELECT petname FROM cats_idor_sqlite").all()
+            )
+          );
+          t.same(rows, []);
         }
       );
 

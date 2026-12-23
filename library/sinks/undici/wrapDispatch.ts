@@ -93,10 +93,11 @@ export function wrapDispatch(orig: Dispatch, agent: Agent): Dispatch {
  * Checks if it's a redirect to a private IP that originates from a user input and blocks it if it is.
  */
 function blockRedirectToPrivateIP(url: URL, context: Context, agent: Agent) {
-  const isBypassedRequest = agent.getConfig().isBypassedRequest(context);
-
-  if (isBypassedRequest) {
-    // If the request is allowed, we don't need to block it
+  const config = agent.getConfig();
+  if (
+    config.isBypassedRequest(context) ||
+    config.shouldSkipInspection(context)
+  ) {
     return;
   }
 

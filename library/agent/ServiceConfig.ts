@@ -21,6 +21,7 @@ import type {
 } from "./api/FetchListsAPI";
 import { safeCreateRegExp } from "./safeCreateRegExp";
 import type { Context } from "./Context";
+import { isInspectionDisabled } from "./context/withoutInspection";
 
 export class ServiceConfig {
   private blockedUserIds: Map<string, string> = new Map();
@@ -96,6 +97,18 @@ export class ServiceConfig {
 
   getEndpoints(context: LimitedContext) {
     return matchEndpoints(context, this.nonGraphQLEndpoints);
+  }
+
+  shouldSkipInspection(context: LimitedContext | undefined): boolean {
+    if (isInspectionDisabled()) {
+      return true;
+    }
+
+    if (!context) {
+      return false;
+    }
+
+    return this.isForceProtectionOffRoute(context);
   }
 
   isForceProtectionOffRoute(context: LimitedContext): boolean {
