@@ -150,6 +150,10 @@ export class Sidequest {
     this.lastAppliedUpdateAt = data.updatedAt;
   }
 
+  isEnabled(): boolean {
+    return this.enabled;
+  }
+
   isSidequestIP(ip: string): boolean {
     if (!this.enabled || this.ips.size === 0) {
       return false;

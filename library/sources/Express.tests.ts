@@ -14,6 +14,10 @@ import { setUser } from "../agent/context/user";
 import { addExpressMiddleware } from "../middleware/express";
 import { isEsmUnitTest } from "../helpers/isEsmUnitTest";
 import { channel } from "node:diagnostics_channel";
+import {
+  SidequestAPIForTesting,
+  enabledSidequestConfig,
+} from "../agent/sidequest/SidequestAPIForTesting";
 import { SignalsAPIForTesting } from "../agent/signals/SignalsAPIForTesting";
 
 // Async needed because `require(...)` is translated to `await import(..)` when running tests in ESM mode
@@ -23,6 +27,7 @@ export async function createExpressTests(expressPackageName: string) {
   // Before require("express")
   const agent = startTestAgent({
     signalsAPI,
+    sidequestAPI: new SidequestAPIForTesting(enabledSidequestConfig),
     api: new ReportingAPIForTesting({
       success: true,
       endpoints: [

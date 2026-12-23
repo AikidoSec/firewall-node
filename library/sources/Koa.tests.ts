@@ -11,6 +11,10 @@ import { addKoaMiddleware } from "../middleware/koa";
 import { startTestAgent } from "../helpers/startTestAgent";
 import { isEsmUnitTest } from "../helpers/isEsmUnitTest";
 import { FileSystem } from "../sinks/FileSystem";
+import {
+  SidequestAPIForTesting,
+  enabledSidequestConfig,
+} from "../agent/sidequest/SidequestAPIForTesting";
 import { SignalsAPIForTesting } from "../agent/signals/SignalsAPIForTesting";
 
 // Async needed because `require(...)` is translated to `await import(..)` when running tests in ESM mode
@@ -18,6 +22,7 @@ export async function createKoaTests(koaPackageName: string) {
   const signalsAPI = new SignalsAPIForTesting();
   const agent = startTestAgent({
     signalsAPI,
+    sidequestAPI: new SidequestAPIForTesting(enabledSidequestConfig),
     block: true,
     api: new ReportingAPIForTesting({
       success: true,
