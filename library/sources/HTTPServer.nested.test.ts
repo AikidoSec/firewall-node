@@ -6,6 +6,8 @@ import { ReportingAPIForTesting } from "../agent/api/ReportingAPIForTesting";
 import { createTestAgent } from "../helpers/createTestAgent";
 import { Token } from "../agent/api/Token";
 import { HTTPServer } from "./HTTPServer";
+import { SignalsAPIForTesting } from "../agent/signals/SignalsAPIForTesting";
+import { setTimeout as sleep } from "timers/promises";
 
 // Before require("http")
 const api = new ReportingAPIForTesting({
@@ -17,9 +19,11 @@ const api = new ReportingAPIForTesting({
   heartbeatIntervalInMS: 10 * 60 * 1000,
   excludedUserIdsFromRateLimiting: [],
 });
+const signalsAPI = new SignalsAPIForTesting();
 const agent = createTestAgent({
   token: new Token("123"),
   api,
+  signalsAPI,
 });
 agent.start([new HTTPServer()]);
 
@@ -51,6 +55,7 @@ t.test(
     });
 
     api.clear();
+    signalsAPI.clear();
 
     await new Promise<void>((resolve) => {
       server.listen(3330, async () => {
@@ -63,21 +68,17 @@ t.test(
           });
         }
 
-        t.match(api.getEvents(), [
-          {
-            type: "detected_attack_wave",
-            attack: {
-              metadata: {},
-              user: undefined,
-            },
-            request: {
-              source: "express",
-            },
-            agent: {
-              library: "firewall-node",
-            },
+        await sleep(1200);
+
+        const signals = signalsAPI.getBatches().flatMap((b) => b.signals);
+        t.match(signals[0], {
+          type: "web_scan",
+          request: { source: "express", route: "/.env" },
+          metadata: {
+            statusCode: "404",
+            evidence: [{ location: "path", pattern: ".env" }],
           },
-        ]);
+        });
 
         server.close();
         resolve();

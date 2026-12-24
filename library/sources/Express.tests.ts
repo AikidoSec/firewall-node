@@ -1202,10 +1202,16 @@ export async function createExpressTests(expressPackageName: string) {
     const signals = signalsAPI
       .getBatches()
       .flatMap((batch) => batch.signals)
-      .filter((signal) => signal.metadata.message?.startsWith("error-signals"));
+      .filter((signal) =>
+        (signal.metadata as { message?: string }).message?.startsWith(
+          "error-signals"
+        )
+      );
 
     t.same(
-      signals.map((signal) => signal.metadata.message),
+      signals.map(
+        (signal) => (signal.metadata as { message?: string }).message
+      ),
       [
         "error-signals: thrown",
         "error-signals: passed to next",

@@ -21,45 +21,47 @@ const keywords = [
   "../",
 ];
 
-function containsDangerousKeyword(str: string): boolean {
+function findDangerousKeyword(str: string): string | undefined {
   // Performance optimization
   // Some keywords like ../ are shorter than this min length check
   // However, they are part of a larger string in the most cases
   // e.g. ../etc/passwd or MD5(something)
   if (str.length < 5 || str.length > 1_000) {
-    return false;
+    return undefined;
   }
 
   const upperStr = str.toUpperCase();
   for (const keyword of keywords) {
     if (upperStr.includes(keyword)) {
-      return true;
+      return keyword;
     }
   }
-  return false;
+  return undefined;
 }
 
-/**
- * Check the query and the path for some common SQL or path traversal patterns.
- */
-export function queryParamsContainDangerousPayload(context: Context): boolean {
-  if (context.url && containsDangerousKeyword(getDecodedURLPath(context.url))) {
-    return true;
+export function getDangerousPathKeyword(context: Context): string | undefined {
+  if (!context.url) {
+    return undefined;
   }
+  return findDangerousKeyword(getDecodedURLPath(context.url));
+}
 
+export function getDangerousQueryKeywords(context: Context): string[] {
   if (!context.query) {
-    return false;
+    return [];
   }
 
   const queryStrings = extractStringsFromUserInput(context.query);
   if (!queryStrings) {
-    return false;
+    return [];
   }
 
+  const found = new Set<string>();
   for (const str of queryStrings) {
-    if (containsDangerousKeyword(str)) {
-      return true;
+    const keyword = findDangerousKeyword(str);
+    if (keyword) {
+      found.add(keyword);
     }
   }
-  return false;
+  return Array.from(found);
 }

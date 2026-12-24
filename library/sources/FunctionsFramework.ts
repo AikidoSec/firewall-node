@@ -117,16 +117,7 @@ function incrementStatsAndDiscoverAPISpec(
       agent.onRouteExecute(context);
     }
 
-    if (
-      context.remoteAddress &&
-      !context.blockedDueToIPOrBot &&
-      agent.getAttackWaveDetector().check(context, statusCode)
-    ) {
-      agent.onDetectedAttackWave({
-        request: context,
-      });
-      agent.getInspectionStatistics().onAttackWaveDetected();
-    }
+    agent.checkForWebScan(context, statusCode);
   }
 
   if (agent.getConfig().isExcludedFromRequestCount(context.route)) {

@@ -319,10 +319,15 @@ export async function createKoaTests(koaPackageName: string) {
 
     await agent.shutdown(1000);
 
-    const signals = signalsAPI.getBatches().flatMap((batch) => batch.signals);
+    const signals = signalsAPI
+      .getBatches()
+      .flatMap((batch) => batch.signals)
+      .filter((signal) => signal.type === "error");
 
     t.same(
-      signals.map((signal) => signal.metadata.message),
+      signals.map(
+        (signal) => (signal.metadata as { message?: string }).message
+      ),
       [
         "error-signals: thrown",
         "error-signals: async rejects",

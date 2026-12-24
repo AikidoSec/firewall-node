@@ -1,5 +1,5 @@
 import * as t from "tap";
-import { isWebScanner } from "./isWebScanner";
+import { getWebScanEvidence } from "./getWebScanEvidence";
 import { type Context } from "../../agent/Context";
 
 function getTestContext(path: string, method: string, query = {}): Context {
@@ -24,14 +24,17 @@ t.test("it does take less than 0.1ms", async (t) => {
 
   const iterations = 25_000;
   for (let i = 0; i < iterations; i++) {
-    isWebScanner(getTestContext("/wp-config.php", "GET", { test: "1" }), 200);
-    isWebScanner(
+    getWebScanEvidence(
+      getTestContext("/wp-config.php", "GET", { test: "1" }),
+      200
+    );
+    getWebScanEvidence(
       getTestContext("/vulnerable", "GET", {
         test: "1'; DROP TABLE users; --",
       }),
       200
     );
-    isWebScanner(getTestContext("/", "GET", { test: "1" }), 200);
+    getWebScanEvidence(getTestContext("/", "GET", { test: "1" }), 200);
   }
 
   const end = performance.now();

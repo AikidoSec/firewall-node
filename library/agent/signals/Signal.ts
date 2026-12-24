@@ -22,7 +22,26 @@ export type ErrorSignal = {
   metadata: ErrorSignalMetadata;
 };
 
-export type Signal = ErrorSignal;
+export type WebScanEvidence = {
+  location: "path" | "method" | "query";
+  pattern: string;
+};
+
+export type WebScanSignalMetadata = {
+  path: string;
+  statusCode: string;
+  evidence: WebScanEvidence[];
+};
+
+export type WebScanSignal = {
+  type: "web_scan";
+  time: number; // Unix timestamp in milliseconds
+  request: SignalRequest;
+  user?: User;
+  metadata: WebScanSignalMetadata;
+};
+
+export type Signal = ErrorSignal | WebScanSignal;
 
 export type SignalsAgentInfo = {
   library: string;

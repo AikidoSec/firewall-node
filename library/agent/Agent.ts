@@ -10,12 +10,7 @@ import { limitLengthMetadata } from "../helpers/limitLengthMetadata";
 import { colorText } from "../helpers/colorText";
 import { RateLimiter } from "../ratelimiting/RateLimiter";
 import { ReportingAPI, ReportingAPIResponse } from "./api/ReportingAPI";
-import type {
-  AgentInfo,
-  DetectedAttack,
-  DetectedAttackWave,
-  CustomEvent,
-} from "./api/Event";
+import type { AgentInfo, DetectedAttack, CustomEvent } from "./api/Event";
 import { Token } from "./api/Token";
 import { Kind } from "./Attack";
 import { type Config, Endpoint } from "./Config";
@@ -35,7 +30,7 @@ import { AttackLogger } from "./AttackLogger";
 import { Packages } from "./Packages";
 import { AIStatistics } from "./AIStatistics";
 import { isNewInstrumentationUnitTest } from "../helpers/isNewInstrumentationUnitTest";
-import { AttackWaveDetector } from "../vulnerabilities/attack-wave-detection/AttackWaveDetector";
+import { getWebScanEvidence } from "../vulnerabilities/attack-wave-detection/getWebScanEvidence";
 import type { FetchListsAPI } from "./api/FetchListsAPI";
 import { PendingEvents } from "./PendingEvents";
 import type { IdorProtectionConfig } from "./IdorProtectionConfig";
@@ -51,6 +46,7 @@ import type { SignalsAPI } from "./signals/SignalsAPI";
 import { SignalsAPINodeHTTP } from "./signals/SignalsAPINodeHTTP";
 import { SignalQueue } from "./signals/SignalQueue";
 import { buildErrorSignal } from "./signals/buildErrorSignal";
+import { buildWebScanSignal } from "./signals/buildWebScanSignal";
 
 type WrappedPackage = { version: string; supported: boolean };
 
@@ -75,7 +71,6 @@ export class Agent {
   private aiStatistics = new AIStatistics();
   private middlewareInstalled = false;
   private attackLogger = new AttackLogger(1000);
-  private attackWaveDetector = new AttackWaveDetector();
   private pendingEvents = new PendingEvents();
   private idorProtectionConfig: IdorProtectionConfig | undefined = undefined;
   private sidequest: Sidequest | undefined = undefined;
@@ -784,54 +779,31 @@ export class Agent {
     }
   }
 
-  getAttackWaveDetector(): AttackWaveDetector {
-    return this.attackWaveDetector;
-  }
-
   /**
-   * This function gets called when an attack wave is detected, it reports this attack wave to the API
+   * Emits a web scan signal if any scanner check matches the request.
+   * Needs to be called after the response status code is known.
    */
-  onDetectedAttackWave({ request }: { request: Context }) {
-    if (!request.remoteAddress) {
-      // Cannot report attack wave without IP address
-      // Should not happen since AttackWaveDetector checks for remoteAddress
+  checkForWebScan(context: Context, statusCode: number) {
+    if (
+      !this.signals ||
+      !context.remoteAddress ||
+      context.blockedDueToIPOrBot
+    ) {
       return;
     }
 
-    const samples = this.attackWaveDetector.getSamplesForIP(
-      request.remoteAddress
-    );
+    if (this.serviceConfig.isBypassedRequest(context)) {
+      return;
+    }
 
-    const attack: DetectedAttackWave = {
-      type: "detected_attack_wave",
-      time: Date.now(),
-      attack: {
-        metadata: limitLengthMetadata(
-          {
-            samples: JSON.stringify(samples),
-          },
-          4096
-        ),
-        user: request.user,
-      },
-      request: {
-        ipAddress: request.remoteAddress,
-        userAgent:
-          typeof request.headers["user-agent"] === "string"
-            ? request.headers["user-agent"]
-            : undefined,
-        source: request.source,
-      },
-      agent: this.getAgentInfo(),
-    };
+    const evidence = getWebScanEvidence(context, statusCode);
+    if (evidence.length === 0) {
+      return;
+    }
 
-    if (this.token) {
-      const promise = this.api
-        .report(this.token, attack, this.timeoutInMS)
-        .catch(() => {
-          this.logger.log("Failed to report attack wave");
-        });
-      this.pendingEvents.onAPICall(promise);
+    const signal = buildWebScanSignal(context, statusCode, evidence);
+    if (signal) {
+      this.signals.add(signal);
     }
   }
 

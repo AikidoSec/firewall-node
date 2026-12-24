@@ -34,7 +34,10 @@ const directories = new Set<string>(
   directoryNames.map((name) => name.toLowerCase())
 );
 
-export function isWebScanPath(path: string, statusCode: number): boolean {
+export function getWebScanPathPattern(
+  path: string,
+  statusCode: number
+): string | undefined {
   const normalized = path.toLowerCase();
 
   const segments = normalized.split("/");
@@ -43,7 +46,7 @@ export function isWebScanPath(path: string, statusCode: number): boolean {
   if (filename) {
     // Check file name
     if (filenames.has(filename)) {
-      return true;
+      return filename;
     }
 
     if (filename.includes(".")) {
@@ -52,11 +55,11 @@ export function isWebScanPath(path: string, statusCode: number): boolean {
       if (ext) {
         // Check file extension
         if (fileExtensions.has(ext)) {
-          return true;
+          return `.${ext}`;
         }
 
         if (statusCode === 404 && foreignExtensions.has(ext)) {
-          return true;
+          return `.${ext}`;
         }
       }
     }
@@ -65,9 +68,9 @@ export function isWebScanPath(path: string, statusCode: number): boolean {
   // Check all directory names
   for (const dir of segments) {
     if (directories.has(dir)) {
-      return true;
+      return dir;
     }
   }
 
-  return false;
+  return undefined;
 }

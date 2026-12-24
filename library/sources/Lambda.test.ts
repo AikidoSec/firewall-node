@@ -7,6 +7,7 @@ import { ReportingAPIForTesting } from "../agent/api/ReportingAPIForTesting";
 import { Token } from "../agent/api/Token";
 import { getContext } from "../agent/Context";
 import { createTestAgent } from "../helpers/createTestAgent";
+import { SignalsAPIForTesting } from "../agent/signals/SignalsAPIForTesting";
 import { wrap } from "../helpers/wrap";
 import {
   createLambdaWrapper,
@@ -654,21 +655,15 @@ t.test("it waits for attack events to be sent before returning", async (t) => {
       payload: "../etc/passwd",
     });
 
-    agent.onDetectedAttackWave({
-      request: getContext()!,
-    });
-
     return { statusCode: 200 };
   });
 
   await handler(gatewayEvent, lambdaContext, () => {});
 
   const events = testing.getEvents();
-  const attackEvents = events.filter(
-    (e) => e.type === "detected_attack" || e.type === "detected_attack_wave"
-  );
+  const attackEvents = events.filter((e) => e.type === "detected_attack");
 
-  t.equal(attackEvents.length, 2, "both attack events should have been sent");
+  t.equal(attackEvents.length, 1, "the attack event should have been sent");
 });
 
 t.test("getFlushEveryMS", async (t) => {
@@ -731,13 +726,15 @@ t.test("getTimeoutInMS", async (t) => {
   );
 });
 
-t.test("it detects attack waves", async (t) => {
+t.test("it detects web scan signals", async (t) => {
   const api = new ReportingAPIForTesting();
+  const signalsAPI = new SignalsAPIForTesting();
   const agent = createTestAgent({
     block: false,
     token: new Token("token"),
     serverless: "lambda",
     api,
+    signalsAPI,
   });
   agent.start([]);
 
@@ -804,36 +801,35 @@ t.test("it detects attack waves", async (t) => {
     });
   }
 
-  const event = api
-    .getEvents()
-    .filter((e: Event) => e.type === "detected_attack_wave")[0];
+  await agent.shutdown(1000);
 
-  t.match(
-    event,
-
-    {
-      type: "detected_attack_wave",
-      request: {
-        ipAddress: "4.3.2.1",
-        userAgent: undefined,
-        source: "lambda/gateway",
-      },
-    }
-  );
-
+  const signals = signalsAPI.getBatches().flatMap((batch) => batch.signals);
+  t.same(signals.length, paths.length);
+  t.match(signals[0], {
+    type: "web_scan",
+    request: {
+      ipAddress: "4.3.2.1",
+      source: "lambda/gateway",
+    },
+    metadata: { statusCode: "404" },
+  });
   t.ok(
-    event.attack.metadata.samples.includes("/.git/config"),
-    "should include one of the attack paths"
+    signals.some(
+      (signal) => (signal.metadata as { path?: string }).path === "/.git/config"
+    ),
+    "should include one of the scan paths"
   );
 });
 
-t.test("it detects attack waves using Gateway Event v2", async (t) => {
+t.test("it detects web scan signals using Gateway Event v2", async (t) => {
   const api = new ReportingAPIForTesting();
+  const signalsAPI = new SignalsAPIForTesting();
   const agent = createTestAgent({
     block: false,
     token: new Token("token"),
     serverless: "lambda",
     api,
+    signalsAPI,
   });
   agent.start([]);
 
@@ -901,26 +897,23 @@ t.test("it detects attack waves using Gateway Event v2", async (t) => {
     });
   }
 
-  const event = api
-    .getEvents()
-    .filter((e: Event) => e.type === "detected_attack_wave")[0];
+  await agent.shutdown(1000);
 
-  t.match(
-    event,
-
-    {
-      type: "detected_attack_wave",
-      request: {
-        ipAddress: "4.3.2.2",
-        userAgent: undefined,
-        source: "lambda/gateway",
-      },
-    }
-  );
-
+  const signals = signalsAPI.getBatches().flatMap((batch) => batch.signals);
+  t.same(signals.length, paths.length);
+  t.match(signals[0], {
+    type: "web_scan",
+    request: {
+      ipAddress: "4.3.2.2",
+      source: "lambda/gateway",
+    },
+    metadata: { statusCode: "404" },
+  });
   t.ok(
-    event.attack.metadata.samples.includes("/.git/config"),
-    "should include one of the attack paths"
+    signals.some(
+      (signal) => (signal.metadata as { path?: string }).path === "/.git/config"
+    ),
+    "should include one of the scan paths"
   );
 });
 
