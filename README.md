@@ -17,26 +17,19 @@ It protects your Node.js apps by scanning user input and where that data eventua
 
 ## Features
 
-Zen will autonomously protect your Node.js applications against:
-
-- 🛡️ [NoSQL injection attacks](https://www.aikido.dev/blog/web-application-security-vulnerabilities)
-- 🛡️ [SQL injection attacks](https://www.aikido.dev/blog/the-state-of-sql-injections)
-- 🛡️ [Command injection attacks](https://www.aikido.dev/blog/command-injection-in-2024-unpacked)
-- 🛡️ [Prototype pollution](./docs/prototype-pollution.md)
-- 🛡️ [Path traversal attacks](https://owasp.org/www-community/attacks/Path_Traversal)
-- 🛡️ [Server-side request forgery (SSRF)](./docs/ssrf.md)
-- 🛡️ [Attack wave detection](https://help.aikido.dev/zen-firewall/zen-features/attack-wave-protection)
-- 🛡️ JS injection
-- 🛡️ [IDOR attacks](./docs/idor-protection.md) (opt-in, see setup guide)
-
-Zen operates autonomously on the same server as your Node.js app to:
-
-- ✅ Secure your app like a classic web application firewall (WAF), but with none of the infrastructure or cost.
-- ✅ Auto-generate API specifications
-- ✅ Block known threat actors and bots.
-- ✅ Geo-fencing to block or allow a selection of countries
-- ✅ Rate limit specific API endpoints by IP or by user
-- ✅ Allows you to block specific users manually
+- 🎭 Send AI attackers on a [Sidequest](https://help.aikido.dev/zen-firewall/zen-features/sidequest)
+- 🛡️ Block attacks
+  - SQL and NoSQL injection
+  - Command and JavaScript injection
+  - Path traversal
+  - [Server-side request forgery (SSRF)](./docs/ssrf.md)
+- 🛡️ Automatically block IPs behind [attack waves](https://help.aikido.dev/zen-firewall/zen-features/attack-wave-protection) with [playbooks](https://help.aikido.dev/zen-firewall/zen-features/playbooks)
+- 🛡️ Protect against brute-force attacks and abuse with rate limiting
+- 🛡️ Prevent [IDOR attacks](./docs/idor-protection.md) (opt-in)
+- 🛡️ Prevent [prototype pollution](./docs/prototype-pollution.md) (opt-in)
+- ✅ Block known threat actors and bots
+- ✅ Block or allow traffic by country
+- ✅ Track LLM usage and costs
 
 ## Supported operating systems
 
