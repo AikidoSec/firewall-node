@@ -13,11 +13,6 @@ import { blockIPsAndBots } from "./blockIPsAndBots";
 import { contextFromRequest } from "./contextFromRequest";
 import { readBodyStream } from "./readBodyStream";
 import { shouldDiscoverRoute } from "./shouldDiscoverRoute";
-import {
-  hasInflightCapacity,
-  shouldTrySidequest,
-  trySidequest,
-} from "./trySidequest";
 
 export function createRequestListener(
   listener: Function,
@@ -67,14 +62,10 @@ export function createRequestListener(
 
 // Use symbol to avoid conflicts with other properties
 const countedRequest = Symbol("__zen_request_counted__");
-const triedSidequest = Symbol("__zen_tried_sidequest__");
 
 function callListenerWithContext(
   listener: Function,
-  req: IncomingMessage & {
-    [countedRequest]?: boolean;
-    [triedSidequest]?: boolean;
-  },
+  req: IncomingMessage & { [countedRequest]?: boolean },
   res: ServerResponse,
   module: string,
   agent: Agent,
@@ -112,41 +103,7 @@ function callListenerWithContext(
       return;
     }
 
-    const sidequest = agent.getSidequest();
-    if (!sidequest) {
-      return listener(req, res);
-    }
-
-    if (
-      !context ||
-      req[triedSidequest] ||
-      !shouldTrySidequest(sidequest, context)
-    ) {
-      return listener(req, res);
-    }
-
-    // Nested request listeners (e.g. socket.io) would try Sidequest again
-    req[triedSidequest] = true;
-
-    if (!hasInflightCapacity(sidequest)) {
-      return listener(req, res);
-    }
-
-    return trySidequest({
-      req,
-      res,
-      agent,
-      context,
-      sidequest,
-    }).then((result) => {
-      if (result.type === "handled") {
-        // Decoys aren't app traffic, keep them out of stats and attack wave detection
-        req[countedRequest] = true;
-        return;
-      }
-
-      return listener(req, res);
-    });
+    return listener(req, res);
   });
 }
 

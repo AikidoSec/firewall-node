@@ -56,3 +56,4 @@ jobs:
         with:
           dockerfile_path: ./zen-demo-nodejs/Dockerfile
           app_port: 3000
+          skip_tests: test-sidequest

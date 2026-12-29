@@ -11,9 +11,6 @@ function config(overrides: Record<string, unknown> = {}) {
     updatedAt: 1796040000000,
     enabled: true,
     sidequestIPs: ["1.2.3.4", "2001:db8::1", "5.6.7.8"],
-    responseTimeoutMs: 200,
-    maxBodySizeBytes: 4096,
-    maxInflightRequests: 100,
     ...overrides,
   };
 }
@@ -62,11 +59,6 @@ t.test("it fetches the config", async (t) => {
   t.equal(requests[0].url, "/api/runtime/sidequest/config");
   t.equal(requests[0].headers.authorization, "123");
   t.ok(sidequest.isSidequestIP("1.2.3.4"));
-  t.same(sidequest.getSettings(), {
-    responseTimeoutMs: 200,
-    maxBodySizeBytes: 4096,
-    maxInflightRequests: 100,
-  });
   t.ok(sidequest.isSidequestIP("::ffff:1.2.3.4"));
   t.ok(sidequest.isSidequestIP("2001:DB8:0:0:0:0:0:1"));
   t.ok(sidequest.isSidequestIP("::ffff:5.6.7.8"));
@@ -80,27 +72,10 @@ t.test("it does nothing if disabled", async (t) => {
   t.equal(sidequest.isSidequestIP("1.2.3.4"), false);
 });
 
-t.test("it trusts the timeout and body size from the config", async (t) => {
-  const { sidequest } = await setup([
-    config({ responseTimeoutMs: 60000, maxBodySizeBytes: 100 * 1024 * 1024 }),
-  ]);
-  await sidequest.fetchConfig();
-  t.ok(sidequest.isSidequestIP("1.2.3.4"));
-  t.same(sidequest.getSettings(), {
-    responseTimeoutMs: 60000,
-    maxBodySizeBytes: 100 * 1024 * 1024,
-    maxInflightRequests: 100,
-  });
-});
-
 t.test("it ignores invalid configs and keeps the last one", async (t) => {
   const responses = [
     config(),
-    config({ updatedAt: later, responseTimeoutMs: 0 }),
-    config({ updatedAt: later, maxBodySizeBytes: 1.5 }),
-    ...[undefined, 0, -1, 1.5, "100"].map((maxInflightRequests) =>
-      config({ updatedAt: later, enabled: false, maxInflightRequests })
-    ),
+    config({ updatedAt: later, enabled: "false" }),
     config({ updatedAt: later, sidequestIPs: ["nope"] }),
     config({ updatedAt: later, sidequestIPs: "1.2.3.4" }),
     config({ updatedAt: undefined }),

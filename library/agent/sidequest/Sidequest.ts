@@ -3,33 +3,16 @@ import { isPlainObject } from "../../helpers/isPlainObject";
 import type { Token } from "../api/Token";
 import type { Logger } from "../logger/Logger";
 import { normalizeIP } from "./normalizeIP";
-import { parseSidequestResponse } from "./parseSidequestResponse";
-import type {
-  SidequestAction,
-  DecoyRequest,
-  FormSubmission,
-  SidequestAPI,
-} from "./SidequestAPI";
+import type { SidequestAPI } from "./SidequestAPI";
 
 const POLL_INTERVAL_MS = 60 * 1000;
 const CONFIG_TIMEOUT_MS = 10 * 1000;
 const EVENT_REFRESH_THROTTLE_MS = 9 * 1000;
 
-export type SidequestSettings = {
-  responseTimeoutMs: number;
-  maxBodySizeBytes: number;
-  maxInflightRequests: number;
-};
-
 export class Sidequest {
   private lastAppliedUpdateAt = 0;
   private enabled = false;
   private ips = new Set<string>();
-  private settings: SidequestSettings = {
-    responseTimeoutMs: 0,
-    maxBodySizeBytes: 0,
-    maxInflightRequests: 0,
-  };
   private interval: NodeJS.Timeout | undefined = undefined;
   private lastEventRefreshAt = performance.now() - EVENT_REFRESH_THROTTLE_MS;
 
@@ -96,10 +79,7 @@ export class Sidequest {
     if (
       !isPlainObject(data) ||
       !isPositiveInteger(data.updatedAt) ||
-      typeof data.enabled !== "boolean" ||
-      !isPositiveInteger(data.responseTimeoutMs) ||
-      !isPositiveInteger(data.maxBodySizeBytes) ||
-      !isPositiveInteger(data.maxInflightRequests)
+      typeof data.enabled !== "boolean"
     ) {
       this.logger.log("Ignoring invalid Sidequest config");
       return;
@@ -116,11 +96,6 @@ export class Sidequest {
     this.lastAppliedUpdateAt = data.updatedAt;
     this.enabled = data.enabled;
     this.ips = new Set(data.sidequestIPs);
-    this.settings = {
-      responseTimeoutMs: data.responseTimeoutMs,
-      maxBodySizeBytes: data.maxBodySizeBytes,
-      maxInflightRequests: data.maxInflightRequests,
-    };
   }
 
   onIPsChanged(data: unknown) {
@@ -161,36 +136,6 @@ export class Sidequest {
 
     const normalized = normalizeIP(ip);
     return normalized !== undefined && this.ips.has(normalized);
-  }
-
-  getSettings(): SidequestSettings {
-    return this.settings;
-  }
-
-  async getDecoy(
-    request: DecoyRequest,
-    timeoutInMS: number
-  ): Promise<SidequestAction | undefined> {
-    try {
-      return parseSidequestResponse(
-        await this.api.getDecoy(this.token, request, timeoutInMS)
-      );
-    } catch {
-      return undefined;
-    }
-  }
-
-  async submitForm(
-    submission: FormSubmission,
-    timeoutInMS: number
-  ): Promise<SidequestAction | undefined> {
-    try {
-      return parseSidequestResponse(
-        await this.api.submitForm(this.token, submission, timeoutInMS)
-      );
-    } catch {
-      return undefined;
-    }
   }
 }
 
