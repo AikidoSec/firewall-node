@@ -10,12 +10,7 @@ export async function enableSidequest(token) {
       config: {
         enabled: true,
         sidequestIPs: [],
-        responseTimeoutMs: 300,
-        maxBodySizeBytes: 1024,
-        maxInflightRequests: 100,
       },
-      lookupResponses: [],
-      submitResponses: [],
     }),
   });
 }

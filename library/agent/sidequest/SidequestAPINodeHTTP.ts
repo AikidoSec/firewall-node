@@ -5,11 +5,7 @@ import { fetch } from "../../helpers/fetch";
 import type { Token } from "../api/Token";
 import { getAPIURL } from "../getAPIURL";
 import { getCommonAgentHeaders } from "../getCommonAgentHeaders";
-import type {
-  SidequestAPI,
-  DecoyRequest,
-  FormSubmission,
-} from "./SidequestAPI";
+import type { SidequestAPI } from "./SidequestAPI";
 
 const agentOptions: AgentOptions = {
   keepAlive: true,
@@ -19,58 +15,29 @@ const agentOptions: AgentOptions = {
 const httpAgent = new HTTPAgent(agentOptions);
 const httpsAgent = new HTTPSAgent(agentOptions);
 
-async function request(
-  token: Token,
-  method: "GET" | "POST",
-  route: "config" | "response" | "submit",
-  payload: unknown,
-  timeoutInMS: number
-): Promise<unknown> {
-  const url = new URL(
-    `${getAPIURL().toString()}api/runtime/sidequest/${route}`
-  );
-  const { statusCode, body } = await fetch({
-    url,
-    method,
-    headers: createSafeObject(
-      getCommonAgentHeaders(),
-      { Authorization: token.asString() },
-      payload === undefined ? {} : { "Content-Type": "application/json" }
-    ),
-    body: payload === undefined ? "" : JSON.stringify(payload),
-    timeoutInMS,
-    agent: url.protocol === "https:" ? httpsAgent : httpAgent,
-  });
-
-  if (statusCode === 204) {
-    return undefined;
-  }
-
-  if (statusCode !== 200) {
-    throw new Error(`Invalid Sidequest response status (${statusCode})`);
-  }
-
-  return JSON.parse(body);
-}
-
 export class SidequestAPINodeHTTP implements SidequestAPI {
-  getConfig(token: Token, timeoutInMS: number): Promise<unknown> {
-    return request(token, "GET", "config", undefined, timeoutInMS);
-  }
+  async getConfig(token: Token, timeoutInMS: number): Promise<unknown> {
+    const url = new URL(
+      `${getAPIURL().toString()}api/runtime/sidequest/config`
+    );
+    const { statusCode, body } = await fetch({
+      url,
+      method: "GET",
+      headers: createSafeObject(getCommonAgentHeaders(), {
+        Authorization: token.asString(),
+      }),
+      timeoutInMS,
+      agent: url.protocol === "https:" ? httpsAgent : httpAgent,
+    });
 
-  getDecoy(
-    token: Token,
-    decoyRequest: DecoyRequest,
-    timeoutInMS: number
-  ): Promise<unknown> {
-    return request(token, "POST", "response", decoyRequest, timeoutInMS);
-  }
+    if (statusCode === 204) {
+      return undefined;
+    }
 
-  submitForm(
-    token: Token,
-    submission: FormSubmission,
-    timeoutInMS: number
-  ): Promise<unknown> {
-    return request(token, "POST", "submit", submission, timeoutInMS);
+    if (statusCode !== 200) {
+      throw new Error(`Invalid Sidequest response status (${statusCode})`);
+    }
+
+    return JSON.parse(body);
   }
 }

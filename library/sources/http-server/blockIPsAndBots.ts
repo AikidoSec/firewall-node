@@ -14,6 +14,7 @@ const requestBlockedChannel = channel("aikido.zen.request.blocked");
  * Inspects the IP address and user agent of the request:
  * - Whether the IP address is blocked by an IP blocklist (e.g. Geo restrictions)
  * - Whether the IP address is allowed to access the current route (e.g. Admin panel)
+ * - Whether the IP address is on the Sidequest list (IPs that caused an attack wave)
  * - Whether the user agent is blocked by a user agent blocklist
  */
 // oxlint-disable-next-line eslint/complexity
@@ -116,6 +117,19 @@ export function blockIPsAndBots(
     if (ip) {
       publishIPListBlock(ip, result);
     }
+
+    return true;
+  }
+
+  if (
+    context.remoteAddress &&
+    agent.getSidequest()?.isSidequestIP(context.remoteAddress)
+  ) {
+    sendResponse(
+      res,
+      403,
+      `Your IP address is blocked due to suspicious activity. (Your IP: ${escapeHTML(context.remoteAddress)})`
+    );
 
     return true;
   }

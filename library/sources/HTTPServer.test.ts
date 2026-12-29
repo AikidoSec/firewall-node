@@ -15,6 +15,10 @@ import { isEsmUnitTest } from "../helpers/isEsmUnitTest";
 import { FileSystem } from "../sinks/FileSystem";
 import { Path } from "../sinks/Path";
 import { FetchListsAPIForTesting } from "../agent/api/FetchListsAPIForTesting";
+import {
+  enabledSidequestConfig,
+  SidequestAPIForTesting,
+} from "../agent/sidequest/SidequestAPIForTesting";
 import { channel } from "node:diagnostics_channel";
 import type { AddressInfo } from "net";
 import { Readable } from "stream";
@@ -101,6 +105,10 @@ const agent = createTestAgent({
   token: new Token("123"),
   api,
   fetchListsAPI: mockedFetchListAPI,
+  sidequestAPI: new SidequestAPIForTesting({
+    ...enabledSidequestConfig,
+    sidequestIPs: ["5.6.7.93"],
+  }),
 });
 agent.start([new HTTPServer(), new FileSystem(), new Path()]);
 
@@ -841,6 +849,28 @@ t.test("it blocks IP address", async (t) => {
       });
     });
   });
+});
+
+t.test("it blocks Sidequest IPs", async (t) => {
+  const server = http.createServer((_req, res) => res.end("OK"));
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  t.teardown(() => server.close());
+  const { port } = server.address() as AddressInfo;
+
+  const send = (ip: string) =>
+    fetch({
+      url: new URL(`http://localhost:${port}`),
+      headers: { "x-forwarded-for": ip },
+      timeoutInMS: 500,
+    });
+
+  const blocked = await send("5.6.7.93");
+  t.equal(blocked.statusCode, 403);
+  t.equal(
+    blocked.body,
+    "Your IP address is blocked due to suspicious activity. (Your IP: 5.6.7.93)"
+  );
+  t.equal((await send("5.6.7.94")).statusCode, 200);
 });
 
 t.test(
