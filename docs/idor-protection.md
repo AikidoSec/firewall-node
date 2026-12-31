@@ -51,7 +51,7 @@ That's everything you need for code that runs inside requests. The sections belo
 ## Supported databases
 
 - MySQL (via `mysql` and `mysql2`)
-- PostgreSQL (via `pg`, with partial support for [`postgres`](#postgresjs))
+- PostgreSQL (via `pg` and [`postgres`](#postgresjs))
 - SQLite (via `better-sqlite3` and `node:sqlite`)
 
 Any ORM or query builder built on these drivers works too (Drizzle, Knex, Sequelize, TypeORM). ORMs with their own engine (like Prisma) aren't supported unless you point them at a supported driver.
@@ -61,13 +61,17 @@ Any ORM or query builder built on these drivers works too (Drizzle, Knex, Sequel
 
 ### Postgres.js
 
-For Postgres.js, IDOR protection only checks queries that use `sql.unsafe(...)`:
+Zen checks all Postgres.js v4 queries, except queries loaded with `sql.file(...)`.
+
+`sql.subscribe(...)` and `sql.prepare(...)` (two-phase commit) only work inside `withoutIdorProtection`.
+
+For Postgres.js v3, IDOR protection only checks queries that use `sql.unsafe(...)`:
 
 ```js
 await sql.unsafe("SELECT * FROM orders WHERE tenant_id = $1", [tenantId]);
 ```
 
-Tagged-template queries and queries loaded with `sql.file(...)` are not checked.
+In v3, tagged-template queries and queries loaded with `sql.file(...)` are not checked. Upgrade to v4 to check tagged-template queries.
 
 ## Advanced options
 
