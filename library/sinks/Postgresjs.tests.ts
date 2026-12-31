@@ -1,5 +1,6 @@
 import * as t from "tap";
 import { runWithContext, type Context } from "../agent/Context";
+import { LoggerForTesting } from "../agent/logger/LoggerForTesting";
 import { Postgresjs } from "./Postgresjs";
 import { isEsmUnitTest } from "../helpers/isEsmUnitTest";
 import { startTestAgent } from "../helpers/startTestAgent";
@@ -21,7 +22,9 @@ const context: Context = {
 
 export async function createPostgresjsTests(packageName: string) {
   t.test("it inspects query method calls and blocks if needed", async (t) => {
+    const logger = new LoggerForTesting();
     startTestAgent({
+      logger,
       wrappers: [new Postgresjs()],
       rewrite: {
         postgres: packageName,
@@ -83,7 +86,29 @@ export async function createPostgresjsTests(packageName: string) {
         }
 
         await sql.unsafe("");
+
+        // @ts-expect-error undefined is not a valid value
+        await t.rejects(async () => await sql`SELECT ${undefined}`, {
+          message: /undefined/i,
+        });
+
+        if (packageName === "postgres-v4") {
+          await t.rejects(
+            async () =>
+              await sql.begin(
+                (tx) =>
+                  tx`SELECT * FROM cats_2 WHERE petname = ${"Fluffy"} ${tx.unsafe("-- should be blocked")}`
+              ),
+            {
+              message:
+                "Zen has blocked an SQL injection: sql`...`(...) originating from body.myTitle",
+            }
+          );
+        }
       });
+
+      t.match(logger.getMessages().join("\n"), /postgres\S*@\S+ is supported!/);
+      t.notMatch(logger.getMessages().join("\n"), /Internal error/);
 
       const numberOfQueries = 50;
 
