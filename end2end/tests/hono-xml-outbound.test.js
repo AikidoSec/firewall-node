@@ -91,7 +91,7 @@ t.test("blockNewOutgoingRequests is false", (t) => {
           t.same(unknown.status, 200);
           t.same((await unknown.json()).success, true);
 
-          // Allows blocked domain from bypass IP
+          // Blocks blocked domain from bypassed IP
           stderr = "";
           const bypass = await fetch(
             `http://127.0.0.1:4010/fetch?url=${encodeURIComponent(blockedUrl)}`,
@@ -100,8 +100,8 @@ t.test("blockNewOutgoingRequests is false", (t) => {
               signal: AbortSignal.timeout(5000),
             }
           );
-          t.same(bypass.status, 200);
-          t.same((await bypass.json()).success, true);
+          t.same(bypass.status, 500);
+          t.match(stderr, /Zen has blocked an outbound connection/);
         })
         .catch((error) => {
           t.fail(error);
@@ -190,7 +190,7 @@ t.test("blockNewOutgoingRequests is true", (t) => {
           t.same(unknown.status, 500);
           t.match(stderr, /Zen has blocked an outbound connection/);
 
-          // Allows unknown domain from bypass IP
+          // Blocks unknown domain from bypassed IP
           stderr = "";
           const bypass = await fetch(
             `http://127.0.0.1:4020/fetch?url=${encodeURIComponent(unknownUrl)}`,
@@ -199,8 +199,8 @@ t.test("blockNewOutgoingRequests is true", (t) => {
               signal: AbortSignal.timeout(5000),
             }
           );
-          t.same(bypass.status, 200);
-          t.same((await bypass.json()).success, true);
+          t.same(bypass.status, 500);
+          t.match(stderr, /Zen has blocked an outbound connection/);
         })
         .catch((error) => {
           t.fail(error);

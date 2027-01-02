@@ -1,12 +1,16 @@
 import { lookup } from "dns";
 import { Agent } from "../agent/Agent";
+import { getInstance } from "../agent/AgentSingleton";
 import { getContext } from "../agent/Context";
-import { Hooks } from "../agent/hooks/Hooks";
 import { InterceptorResult } from "../agent/hooks/InterceptorResult";
+import { wrapExport } from "../agent/hooks/wrapExport";
 import { Wrapper } from "../agent/Wrapper";
+import { cleanError } from "../helpers/cleanError";
+import { escapeHTML } from "../helpers/escapeHTML";
 import { getPortFromURL } from "../helpers/getPortFromURL";
 import { normalizeHostname } from "../helpers/normalizeHostname";
 import { tryParseURL } from "../helpers/tryParseURL";
+import { wrap } from "../helpers/wrap";
 import { checkContextForSSRF } from "../vulnerabilities/ssrf/checkContextForSSRF";
 import { inspectDNSLookupCalls } from "../vulnerabilities/ssrf/inspectDNSLookupCalls";
 import { wrapDispatch } from "./undici/wrapDispatch";
@@ -18,25 +22,45 @@ const patchedDispatcherSymbol = Symbol.for("zen.dispatcher.patched");
 export class Fetch implements Wrapper {
   private patchedGlobalDispatcher = false;
 
+  private getBlockedHostname(
+    args: unknown[],
+    agent: Agent
+  ): string | undefined {
+    try {
+      const input = args[0];
+      let url: URL | undefined;
+      if (typeof input === "string" || Array.isArray(input)) {
+        url = tryParseURL(input.toString());
+      } else if (input instanceof URL) {
+        url = input;
+      } else if (input instanceof Request) {
+        url = tryParseURL(input.url);
+      }
+
+      if (!url || url.hostname.length === 0) {
+        return undefined;
+      }
+
+      const hostname = normalizeHostname(url.hostname);
+      const port = getPortFromURL(url);
+
+      if (typeof port === "number" && port > 0) {
+        agent.onConnectHostname(hostname, port);
+      }
+
+      return agent.getConfig().shouldBlockOutgoingRequest(hostname)
+        ? hostname
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   private inspectHostname(
-    agent: Agent,
     hostname: string,
     port: number | undefined
   ): InterceptorResult {
     hostname = normalizeHostname(hostname);
-
-    // Let the agent know that we are connecting to this hostname
-    // This is to build a list of all hostnames that the application is connecting to
-    if (typeof port === "number" && port > 0) {
-      agent.onConnectHostname(hostname, port);
-    }
-
-    if (agent.getConfig().shouldBlockOutgoingRequest(hostname)) {
-      return {
-        operation: "fetch",
-        hostname: hostname,
-      };
-    }
 
     const context = getContext();
 
@@ -52,14 +76,13 @@ export class Fetch implements Wrapper {
     });
   }
 
-  inspectFetch(args: unknown[], agent: Agent): InterceptorResult {
+  inspectFetch(args: unknown[]): InterceptorResult {
     if (args.length > 0) {
       // URL string
       if (typeof args[0] === "string" && args[0].length > 0) {
         const url = tryParseURL(args[0]);
         if (url) {
           const attack = this.inspectHostname(
-            agent,
             url.hostname,
             getPortFromURL(url)
           );
@@ -77,7 +100,6 @@ export class Fetch implements Wrapper {
         const url = tryParseURL(args[0].toString());
         if (url) {
           const attack = this.inspectHostname(
-            agent,
             url.hostname,
             getPortFromURL(url)
           );
@@ -90,7 +112,6 @@ export class Fetch implements Wrapper {
       // URL object
       if (args[0] instanceof URL && args[0].hostname.length > 0) {
         const attack = this.inspectHostname(
-          agent,
           args[0].hostname,
           getPortFromURL(args[0])
         );
@@ -104,7 +125,6 @@ export class Fetch implements Wrapper {
         const url = tryParseURL(args[0].url);
         if (url) {
           const attack = this.inspectHostname(
-            agent,
             url.hostname,
             getPortFromURL(url)
           );
@@ -263,22 +283,28 @@ export class Fetch implements Wrapper {
     };
   }
 
-  wrap(hooks: Hooks) {
-    if (typeof globalThis.fetch === "function") {
-      // Fetch is lazy loaded in Node.js
-      // By calling fetch() we ensure that the global dispatcher is available
-      try {
-        // @ts-expect-error Type is not defined
-        globalThis.fetch().catch(() => {});
-      } catch {
-        // Ignore errors
-      }
+  wrap() {
+    const agent = getInstance();
+
+    if (!agent || typeof globalThis.fetch !== "function") {
+      return;
     }
 
-    hooks.addGlobal("fetch", {
+    // Fetch is lazy loaded in Node.js
+    // By calling fetch() we ensure that the global dispatcher is available
+    try {
+      // @ts-expect-error Type is not defined
+      globalThis.fetch().catch(() => {});
+    } catch {
+      // Ignore errors
+    }
+
+    // Not using hooks.addGlobal(...), it wraps later and skips functions that are already wrapped
+    const pkgInfo = { name: "fetch", type: "global" } as const;
+    wrapExport(globalThis, "fetch", pkgInfo, {
       kind: "outgoing_http_op",
       // Whenever a request is made, we'll check the hostname whether it's a private IP
-      inspectArgs: (args, agent) => this.inspectFetch(args, agent),
+      inspectArgs: (args) => this.inspectFetch(args),
       modifyArgs: (args, agent) => {
         if (!this.patchedGlobalDispatcher) {
           this.patchGlobalDispatcher(agent);
@@ -300,6 +326,29 @@ export class Fetch implements Wrapper {
 
         return args;
       },
+    });
+
+    // Not part of inspectArgs, outbound rules also apply when attack checks are skipped
+    wrap(globalThis, "fetch", (original) => {
+      const getBlockedHostname = (args: unknown[]) =>
+        this.getBlockedHostname(args, agent);
+
+      return function wrapped() {
+        const hostname = getBlockedHostname(Array.from(arguments));
+        if (hostname) {
+          throw cleanError(
+            new Error(
+              `Zen has blocked an outbound connection: fetch(...) to ${escapeHTML(hostname)}`
+            )
+          );
+        }
+
+        return original.apply(
+          // @ts-expect-error We don't know the type of this
+          this,
+          arguments
+        );
+      };
     });
   }
 }

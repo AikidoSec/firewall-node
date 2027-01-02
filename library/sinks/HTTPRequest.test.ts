@@ -5,6 +5,7 @@ import { join } from "path";
 import * as t from "tap";
 import { Token } from "../agent/api/Token";
 import { Context, runWithContext } from "../agent/Context";
+import { withoutInspection } from "../agent/context/withoutInspection";
 import { wrap } from "../helpers/wrap";
 import { HTTPRequest } from "./HTTPRequest";
 import { getUrlFromHTTPRequestArgs as getURL } from "./http-request/getUrlFromHTTPRequestArgs";
@@ -472,6 +473,47 @@ t.test("it works", (t) => {
     { hostname: "app.aikido.dev", port: 443, hits: 2 },
     { hostname: "example.com", port: 443, hits: 1 },
   ]);
+
+  agent.getConfig().updateConfig(
+    [
+      {
+        method: "POST",
+        route: "/protection-off",
+        forceProtectionOff: true,
+        rateLimiting: { enabled: false, maxRequests: 0, windowSizeInMS: 0 },
+      },
+    ],
+    0,
+    [],
+    ["1.2.3.4"]
+  );
+
+  const outboundBlocked = {
+    message:
+      "Zen has blocked an outbound connection: https.request(...) to aikido.dev",
+  };
+
+  for (const override of [
+    { route: "/protection-off" },
+    { remoteAddress: "1.2.3.4" },
+    { bypassRequest: true },
+  ]) {
+    t.throws(
+      () =>
+        runWithContext({ ...createContext(), ...override }, () =>
+          https.request("https://aikido.dev/block")
+        ),
+      outboundBlocked
+    );
+  }
+
+  t.throws(
+    () =>
+      runWithContext(createContext(), () =>
+        withoutInspection(() => https.request("https://aikido.dev/block"))
+      ),
+    outboundBlocked
+  );
 
   setTimeout(() => {
     t.end();

@@ -2,6 +2,7 @@ import * as t from "tap";
 import { ReportingAPIForTesting } from "../agent/api/ReportingAPIForTesting";
 import { Token } from "../agent/api/Token";
 import { Context, runWithContext } from "../agent/Context";
+import { withoutInspection } from "../agent/context/withoutInspection";
 import { LoggerForTesting } from "../agent/logger/LoggerForTesting";
 import { startTestAgent } from "../helpers/startTestAgent";
 import { getMajorNodeVersion } from "../helpers/getNodeVersion";
@@ -244,6 +245,51 @@ export async function createUndiciTests(undiciPkgName: string, port: number) {
         },
       ]);
       agent.getHostnames().clear();
+
+      agent
+        .getConfig()
+        .updateDomains([{ hostname: "aikido.dev", mode: "block" }]);
+
+      agent.getConfig().updateConfig(
+        [
+          {
+            method: "POST",
+            route: "/protection-off",
+            forceProtectionOff: true,
+            rateLimiting: { enabled: false, maxRequests: 0, windowSizeInMS: 0 },
+          },
+        ],
+        0,
+        [],
+        ["1.2.3.4"]
+      );
+
+      const outboundBlocked = {
+        message:
+          "Zen has blocked an outbound connection: undici.request(...) to aikido.dev",
+      };
+
+      for (const override of [
+        { route: "/protection-off" },
+        { remoteAddress: "1.2.3.4" },
+        { bypassRequest: true },
+      ]) {
+        await t.rejects(
+          () =>
+            runWithContext({ ...createContext(), ...override }, () =>
+              request("https://aikido.dev/block")
+            ),
+          outboundBlocked
+        );
+      }
+
+      await t.rejects(
+        () =>
+          runWithContext(createContext(), () =>
+            withoutInspection(() => request("https://aikido.dev/block"))
+          ),
+        outboundBlocked
+      );
     }
   );
 

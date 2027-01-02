@@ -1,6 +1,8 @@
 # Bypass Zen for a specific request
 
-Call `Zen.bypassRequest()` in a middleware or request handler to bypass Zen for this request. A bypassed request is fully excluded from Zen inspection and enforcement: Zen will not analyze the request, generate findings, or apply blocking rules for that traffic. Your application handles the request normally.
+Call `Zen.bypassRequest()` in a middleware or request handler to bypass Zen for this request. Zen will not check the request for attacks, report findings, or block the incoming request. Your application handles the request normally.
+
+Outbound hostname rules still apply: if your app connects to a blocked hostname while handling a bypassed request, Zen blocks that connection. These rules control where your app connects, not who calls it.
 
 ## What gets bypassed
 

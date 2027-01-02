@@ -8,7 +8,10 @@ import { Hooks } from "../agent/hooks/Hooks";
 import { InterceptorResult } from "../agent/hooks/InterceptorResult";
 import { Wrapper } from "../agent/Wrapper";
 import { getSemverNodeVersion } from "../helpers/getNodeVersion";
+import { cleanError } from "../helpers/cleanError";
+import { escapeHTML } from "../helpers/escapeHTML";
 import { isVersionGreaterOrEqual } from "../helpers/isVersionGreaterOrEqual";
+import { wrap } from "../helpers/wrap";
 import { checkContextForSSRF } from "../vulnerabilities/ssrf/checkContextForSSRF";
 import { inspectDNSLookupCalls } from "../vulnerabilities/ssrf/inspectDNSLookupCalls";
 import { wrapDispatch } from "./undici/wrapDispatch";
@@ -31,7 +34,7 @@ const methods = [
   "connect",
   "fetch",
   "upgrade",
-];
+] as const;
 
 export class Undici implements Wrapper {
   private subscribedToResponses = false;
@@ -118,25 +121,35 @@ export class Undici implements Wrapper {
     }
   };
 
+  private getBlockedHostname(
+    args: unknown[],
+    agent: Agent
+  ): string | undefined {
+    try {
+      const hostnameAndPort = getHostnameAndPortFromArgs(args);
+      if (!hostnameAndPort) {
+        return undefined;
+      }
+
+      const { hostname, port } = hostnameAndPort;
+
+      if (typeof port === "number" && port > 0) {
+        agent.onConnectHostname(hostname, port);
+      }
+
+      return agent.getConfig().shouldBlockOutgoingRequest(hostname)
+        ? hostname
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   private inspectHostname(
-    agent: Agent,
     hostname: string,
     port: number | undefined,
     method: string
   ): InterceptorResult {
-    // Let the agent know that we are connecting to this hostname
-    // This is to build a list of all hostnames that the application is connecting to
-    if (typeof port === "number" && port > 0) {
-      agent.onConnectHostname(hostname, port);
-    }
-
-    if (agent.getConfig().shouldBlockOutgoingRequest(hostname)) {
-      return {
-        operation: `undici.${method}`,
-        hostname: hostname,
-      };
-    }
-
     const context = getContext();
 
     if (!context) {
@@ -151,15 +164,10 @@ export class Undici implements Wrapper {
     });
   }
 
-  private inspect(
-    args: unknown[],
-    agent: Agent,
-    method: string
-  ): InterceptorResult {
+  private inspect(args: unknown[], method: string): InterceptorResult {
     const hostnameAndPort = getHostnameAndPortFromArgs(args);
     if (hostnameAndPort) {
       const attack = this.inspectHostname(
-        agent,
         hostnameAndPort.hostname,
         hostnameAndPort.port,
         method
@@ -226,9 +234,36 @@ export class Undici implements Wrapper {
       wrapExport(exports, method, pkgInfo, {
         kind: "outgoing_http_op",
         // Whenever a request is made, we'll check the hostname whether it's a private IP
-        inspectArgs: (args, agent) => {
-          return this.inspect(args, agent, method);
+        inspectArgs: (args) => {
+          return this.inspect(args, method);
         },
+      });
+
+      if (typeof exports[method] !== "function") {
+        continue;
+      }
+
+      // Not part of inspectArgs, outbound rules also apply when attack checks are skipped
+      wrap(exports, method, (original) => {
+        const getBlockedHostname = (args: unknown[]) =>
+          this.getBlockedHostname(args, agent);
+
+        return function wrapped() {
+          const hostname = getBlockedHostname(Array.from(arguments));
+          if (hostname) {
+            throw cleanError(
+              new Error(
+                `Zen has blocked an outbound connection: undici.${method}(...) to ${escapeHTML(hostname)}`
+              )
+            );
+          }
+
+          return original.apply(
+            // @ts-expect-error We don't know the type of this
+            this,
+            arguments
+          );
+        };
       });
     }
   }
